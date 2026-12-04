@@ -1,4 +1,5 @@
 mod settings;
+mod taskbar;
 mod wallpaper;
 
 use gtk4::{Application, prelude::*};
@@ -15,6 +16,10 @@ fn main() -> Result<(), Box<dyn Error>> {
         if let Err(error) = wallpaper::start(app, &settings) {
             eprintln!("failed to start Lushell: {error}");
             app.quit();
+            return;
+        }
+        if let Err(error) = taskbar::start(app) {
+            eprintln!("failed to start Lushell taskbar: {error}");
         }
     });
 

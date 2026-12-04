@@ -43,6 +43,7 @@ pub fn start(
 
     window.init_layer_shell();
     window.set_layer(Layer::Background);
+    window.set_exclusive_zone(-1);
     window.set_namespace(Some("lushell-wallpaper"));
     window.set_keyboard_mode(KeyboardMode::None);
     for edge in [Edge::Left, Edge::Right, Edge::Top, Edge::Bottom] {
