@@ -1,0 +1,18 @@
+<schemalist>
+  <schema id="org.lunox.lushell" path="/org/lunox/lushell/">
+    <key name="wallpaper-file" type="s">
+      <default>''</default>
+      <summary>Image file used for the desktop wallpaper</summary>
+    </key>
+    <key name="wallpaper-mode" type="s">
+      <default>'fill'</default>
+      <choices>
+        <choice value="center"/>
+        <choice value="fill"/>
+        <choice value="fit"/>
+        <choice value="stretch"/>
+      </choices>
+      <summary>How the wallpaper image is fitted to the output</summary>
+    </key>
+  </schema>
+</schemalist>
