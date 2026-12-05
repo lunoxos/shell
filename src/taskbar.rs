@@ -1,5 +1,6 @@
 use gtk4::{
-    Application, ApplicationWindow, Box as GtkBox, Button, Label, Orientation, prelude::*,
+    Application, ApplicationWindow, Box as GtkBox, Button, CssProvider, Label, Orientation,
+    gdk::Display, pango::EllipsizeMode, prelude::*,
 };
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
 use std::{
@@ -27,7 +28,10 @@ struct Toplevel {
     title: String,
     app_id: String,
     minimized: bool,
-    closed: bool,
+    activated: bool,
+    /// The compositor ends each batch of property events with `done`.
+    /// A window is only shown once its first batch is complete.
+    ready: bool,
 }
 
 #[derive(Default)]
@@ -42,6 +46,61 @@ struct WaylandClient {
     connection: Connection,
     queue: wayland_client::EventQueue<ProtocolState>,
     state: ProtocolState,
+}
+
+// shortcut: fixed accent colour until the theming work lands.
+const TASKBAR_CSS: &str = "
+.taskbar-button.minimized { opacity: 0.6; }
+.taskbar-button.active {
+    background: rgba(53, 132, 228, 0.35);
+    box-shadow: inset 0 -3px rgb(53, 132, 228);
+}
+";
+
+#[derive(Debug, PartialEq, Eq)]
+enum ClickAction {
+    Minimize,
+    Restore,
+    Activate,
+}
+
+/// Mint-style window button: restore a minimized window, minimize the active one,
+/// otherwise bring the window forward.
+fn click_action(minimized: bool, activated: bool) -> ClickAction {
+    if minimized {
+        ClickAction::Restore
+    } else if activated {
+        ClickAction::Minimize
+    } else {
+        ClickAction::Activate
+    }
+}
+
+fn display_title(title: &str, app_id: &str) -> String {
+    [title, app_id, "Unnamed application"]
+        .into_iter()
+        .find(|text| !text.is_empty())
+        .unwrap_or_default()
+        .to_string()
+}
+
+fn has_state(states: &[u8], wanted: zwlr_foreign_toplevel_handle_v1::State) -> bool {
+    states
+        .chunks_exact(4)
+        .any(|bytes| u32::from_ne_bytes(bytes.try_into().unwrap()) == wanted as u32)
+}
+
+fn install_css() {
+    let Some(display) = Display::default() else {
+        return;
+    };
+    let provider = CssProvider::new();
+    provider.load_from_data(TASKBAR_CSS);
+    gtk4::style_context_add_provider_for_display(
+        &display,
+        &provider,
+        gtk4::STYLE_PROVIDER_PRIORITY_APPLICATION,
+    );
 }
 
 pub fn start(app: &Application) -> Result<(), Box<dyn Error>> {
@@ -72,12 +131,14 @@ pub fn start(app: &Application) -> Result<(), Box<dyn Error>> {
         state: protocol_state,
     }));
 
+    install_css();
+
     let row = GtkBox::new(Orientation::Horizontal, 8);
     row.set_margin_start(10);
     row.set_margin_end(10);
     row.set_margin_top(4);
     row.set_margin_bottom(4);
-    let empty_label = Label::new(Some("No minimized apps"));
+    let empty_label = Label::new(Some("No open windows"));
     empty_label.add_css_class("dim-label");
     row.append(&empty_label);
 
@@ -139,6 +200,10 @@ pub fn start(app: &Application) -> Result<(), Box<dyn Error>> {
                 return gtk4::glib::ControlFlow::Break;
             }
             refresh_buttons(&row_for_events, &empty_for_events, &client_for_events);
+            // Requests made while dispatching (destroying closed handles) need flushing.
+            if let Err(error) = client_for_events.borrow().connection.flush() {
+                eprintln!("Lushell Wayland flush failed: {error}");
+            }
             gtk4::glib::ControlFlow::Continue
         }
     );
@@ -152,44 +217,55 @@ fn refresh_buttons(row: &GtkBox, empty_label: &Label, client: &Rc<RefCell<Waylan
     }
 
     let client_state = client.borrow();
-    let seat = client_state.state.seat.as_ref().unwrap().clone();
-    let minimized: Vec<_> = client_state
+    let Some(seat) = client_state.state.seat.clone() else {
+        return;
+    };
+    let windows: Vec<_> = client_state
         .state
         .toplevels
         .iter()
-        .filter(|toplevel| toplevel.minimized && !toplevel.closed)
+        .filter(|toplevel| toplevel.ready)
         .map(|toplevel| {
             (
                 toplevel.handle.clone(),
-                if toplevel.title.is_empty() {
-                    toplevel.app_id.clone()
-                } else {
-                    toplevel.title.clone()
-                },
+                display_title(&toplevel.title, &toplevel.app_id),
+                toplevel.minimized,
+                toplevel.activated,
             )
         })
         .collect();
     drop(client_state);
 
-    if minimized.is_empty() {
+    if windows.is_empty() {
         row.append(empty_label);
         return;
     }
 
-    for (handle, title) in minimized {
-        let button = Button::with_label(if title.is_empty() {
-            "Unnamed application"
-        } else {
-            &title
-        });
+    for (handle, title, minimized, activated) in windows {
+        let label = Label::new(Some(&title));
+        label.set_ellipsize(EllipsizeMode::End);
+        label.set_max_width_chars(24);
+        let button = Button::new();
+        button.set_child(Some(&label));
+        button.add_css_class("taskbar-button");
+        if minimized {
+            button.add_css_class("minimized");
+        } else if activated {
+            button.add_css_class("active");
+        }
+
+        let action = click_action(minimized, activated);
         button.connect_clicked({
             let client = client.clone();
             let seat = seat.clone();
             move |_| {
-                handle.unset_minimized();
-                handle.activate(&seat);
+                match action {
+                    ClickAction::Minimize => handle.set_minimized(),
+                    ClickAction::Restore => handle.unset_minimized(),
+                    ClickAction::Activate => handle.activate(&seat),
+                }
                 if let Err(error) = client.borrow().connection.flush() {
-                    eprintln!("failed to send Lushell restore request: {error}");
+                    eprintln!("failed to send Lushell window request: {error}");
                 }
             }
         });
@@ -251,7 +327,8 @@ impl Dispatch<ZwlrForeignToplevelManagerV1, ()> for ProtocolState {
                     title: String::new(),
                     app_id: String::new(),
                     minimized: false,
-                    closed: false,
+                    activated: false,
+                    ready: false,
                 });
             }
             zwlr_foreign_toplevel_manager_v1::Event::Finished => {}
@@ -274,27 +351,31 @@ impl Dispatch<ZwlrForeignToplevelHandleV1, ()> for ProtocolState {
         _connection: &Connection,
         _queue_handle: &QueueHandle<Self>,
     ) {
-        let Some(toplevel) = state
+        let Some(index) = state
             .toplevels
-            .iter_mut()
-            .find(|toplevel| toplevel.handle == *handle)
+            .iter()
+            .position(|toplevel| toplevel.handle == *handle)
         else {
             return;
         };
         match event {
             zwlr_foreign_toplevel_handle_v1::Event::Title { title } => {
-                toplevel.title = title;
+                state.toplevels[index].title = title;
             }
             zwlr_foreign_toplevel_handle_v1::Event::AppId { app_id } => {
-                toplevel.app_id = app_id;
+                state.toplevels[index].app_id = app_id;
             }
-            zwlr_foreign_toplevel_handle_v1::Event::State { state } => {
-                toplevel.minimized = state.chunks_exact(4).any(|bytes| {
-                    u32::from_ne_bytes(bytes.try_into().unwrap()) == 1
-                });
+            zwlr_foreign_toplevel_handle_v1::Event::State { state: flags } => {
+                let toplevel = &mut state.toplevels[index];
+                toplevel.minimized = has_state(&flags, zwlr_foreign_toplevel_handle_v1::State::Minimized);
+                toplevel.activated = has_state(&flags, zwlr_foreign_toplevel_handle_v1::State::Activated);
             }
+            zwlr_foreign_toplevel_handle_v1::Event::Done => {
+                state.toplevels[index].ready = true;
+            }
+            // The protocol requires the client to destroy a handle once it is closed.
             zwlr_foreign_toplevel_handle_v1::Event::Closed => {
-                toplevel.closed = true;
+                state.toplevels.remove(index).handle.destroy();
             }
             _ => {}
         }
@@ -322,5 +403,37 @@ impl Dispatch<wl_callback::WlCallback, ()> for ProtocolState {
         _connection: &Connection,
         _queue_handle: &QueueHandle<Self>,
     ) {
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ClickAction, click_action, display_title, has_state};
+    use wayland_protocols_wlr::foreign_toplevel::v1::client::zwlr_foreign_toplevel_handle_v1::State;
+
+    fn encode(states: &[State]) -> Vec<u8> {
+        states.iter().flat_map(|s| (*s as u32).to_ne_bytes()).collect()
+    }
+
+    #[test]
+    fn clicking_toggles_like_the_mint_window_list() {
+        assert_eq!(click_action(true, false), ClickAction::Restore);
+        assert_eq!(click_action(false, true), ClickAction::Minimize);
+        assert_eq!(click_action(false, false), ClickAction::Activate);
+    }
+
+    #[test]
+    fn reads_state_flags_from_the_protocol_array() {
+        let states = encode(&[State::Maximized, State::Activated]);
+        assert!(has_state(&states, State::Activated));
+        assert!(!has_state(&states, State::Minimized));
+        assert!(!has_state(&[], State::Activated));
+    }
+
+    #[test]
+    fn titles_fall_back_to_app_id_then_a_placeholder() {
+        assert_eq!(display_title("Files", "nautilus"), "Files");
+        assert_eq!(display_title("", "nautilus"), "nautilus");
+        assert_eq!(display_title("", ""), "Unnamed application");
     }
 }
