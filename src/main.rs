@@ -1,3 +1,5 @@
+mod app_menu;
+mod clock;
 mod settings;
 mod taskbar;
 mod wallpaper;

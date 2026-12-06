@@ -1,3 +1,4 @@
+use crate::{app_menu, clock};
 use gtk4::{
     Application, ApplicationWindow, Box as GtkBox, Button, CssProvider, Label, Orientation,
     gdk::Display, pango::EllipsizeMode, prelude::*,
@@ -50,6 +51,7 @@ struct WaylandClient {
 
 // shortcut: fixed accent colour until the theming work lands.
 const TASKBAR_CSS: &str = "
+.clock { padding: 0 12px; }
 .taskbar-button.minimized { opacity: 0.6; }
 .taskbar-button.active {
     background: rgba(53, 132, 228, 0.35);
@@ -133,11 +135,15 @@ pub fn start(app: &Application) -> Result<(), Box<dyn Error>> {
 
     install_css();
 
+    // Menu at the start edge, windows filling the middle, clock at the end edge.
     let row = GtkBox::new(Orientation::Horizontal, 8);
-    row.set_margin_start(10);
-    row.set_margin_end(10);
-    row.set_margin_top(4);
-    row.set_margin_bottom(4);
+    row.set_hexpand(true);
+    let panel = GtkBox::new(Orientation::Horizontal, 8);
+    panel.set_margin_top(4);
+    panel.set_margin_bottom(4);
+    panel.append(&app_menu::build());
+    panel.append(&row);
+    panel.append(&clock::build());
     let empty_label = Label::new(Some("No open windows"));
     empty_label.add_css_class("dim-label");
     row.append(&empty_label);
@@ -146,8 +152,7 @@ pub fn start(app: &Application) -> Result<(), Box<dyn Error>> {
         .application(app)
         .title("Lushell Taskbar")
         .decorated(false)
-        .resizable(false)
-        .child(&row)
+        .child(&panel)
         .build();
     window.init_layer_shell();
     window.set_layer(Layer::Top);
