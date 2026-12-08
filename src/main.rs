@@ -1,6 +1,7 @@
 mod app_menu;
 mod clock;
 mod settings;
+mod switcher;
 mod taskbar;
 mod wallpaper;
 
@@ -22,6 +23,9 @@ fn main() -> Result<(), Box<dyn Error>> {
         }
         if let Err(error) = taskbar::start(app) {
             eprintln!("failed to start Lushell taskbar: {error}");
+        }
+        if let Err(error) = switcher::start(app) {
+            eprintln!("failed to start Lushell window switcher: {error}");
         }
     });
 
