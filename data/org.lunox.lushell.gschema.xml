@@ -14,5 +14,13 @@
       </choices>
       <summary>How the wallpaper image is fitted to the output</summary>
     </key>
+    <key name="monitor-wallpapers" type="a{ss}">
+      <default>{}</default>
+      <summary>Per-monitor wallpaper image files keyed by output connector name</summary>
+    </key>
+    <key name="monitor-wallpaper-modes" type="a{ss}">
+      <default>{}</default>
+      <summary>Per-monitor wallpaper scaling modes keyed by output connector name</summary>
+    </key>
   </schema>
 </schemalist>
