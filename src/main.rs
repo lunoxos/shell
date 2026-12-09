@@ -4,6 +4,7 @@ mod settings;
 mod switcher;
 mod taskbar;
 mod wallpaper;
+mod workspaces;
 
 use gtk4::{Application, prelude::*};
 use settings::ShellSettings;

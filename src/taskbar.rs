@@ -1,4 +1,4 @@
-use crate::{app_menu, clock};
+use crate::{app_menu, clock, workspaces};
 use gtk4::{
     Application, ApplicationWindow, Box as GtkBox, Button, CssProvider, Label, Orientation,
     gdk::Display, pango::EllipsizeMode, prelude::*,
@@ -142,6 +142,7 @@ pub fn start(app: &Application) -> Result<(), Box<dyn Error>> {
     panel.set_margin_top(4);
     panel.set_margin_bottom(4);
     panel.append(&app_menu::build());
+    panel.append(&workspaces::build());
     panel.append(&row);
     panel.append(&clock::build());
     let empty_label = Label::new(Some("No open windows"));
