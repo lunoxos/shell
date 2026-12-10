@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface>
+  <object class="GtkApplicationWindow" id="wallpaper_window">
+    <property name="title">Lushell Wallpaper</property>
+    <property name="decorated">false</property>
+    <property name="child">
+      <object class="GtkPicture" id="wallpaper_picture">
+        <property name="can-shrink">true</property>
+        <property name="hexpand">true</property>
+        <property name="vexpand">true</property>
+      </object>
+    </property>
+  </object>
+</interface>

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface>
+  <object class="GtkApplicationWindow" id="taskbar_window">
+    <property name="title">Lushell Taskbar</property>
+    <property name="decorated">false</property>
+    <property name="child">
+      <object class="GtkBox" id="taskbar_panel">
+        <property name="orientation">horizontal</property>
+        <property name="spacing">8</property>
+        <property name="margin-top">4</property>
+        <property name="margin-bottom">4</property>
+        <child>
+          <object class="GtkBox" id="taskbar_left">
+            <property name="orientation">horizontal</property>
+            <property name="spacing">8</property>
+          </object>
+        </child>
+        <child>
+          <object class="GtkBox" id="taskbar_windows">
+            <property name="orientation">horizontal</property>
+            <property name="spacing">8</property>
+            <property name="hexpand">true</property>
+          </object>
+        </child>
+        <child>
+          <object class="GtkLabel" id="taskbar_clock"/>
+        </child>
+      </object>
+    </property>
+  </object>
+</interface>

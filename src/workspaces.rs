@@ -1,4 +1,5 @@
-use gtk4::{Box as GtkBox, Button, CssProvider, gdk::Display, prelude::*};
+use crate::wayland;
+use gtk4::{Box as GtkBox, Builder, Button, prelude::*};
 use std::{
     cell::RefCell,
     os::fd::{AsFd, AsRawFd},
@@ -13,19 +14,6 @@ use wayland_protocols::ext::workspace::v1::client::{
     ext_workspace_handle_v1::{self, ExtWorkspaceHandleV1, State as WorkspaceState},
     ext_workspace_manager_v1::{self, ExtWorkspaceManagerV1},
 };
-
-const WORKSPACE_CSS: &str = "
-.workspace-button {
-    padding: 2px 8px;
-    min-width: 20px;
-    min-height: 20px;
-    border-radius: 6px;
-}
-.workspace-button.active {
-    background: rgba(53, 132, 228, 0.35);
-    box-shadow: inset 0 -2px rgb(53, 132, 228);
-}
-";
 
 struct Workspace {
     handle: ExtWorkspaceHandleV1,
@@ -43,17 +31,13 @@ struct ProtocolState {
     ready: bool,
 }
 
-struct WaylandClient {
-    connection: Connection,
-    queue: wayland_client::EventQueue<ProtocolState>,
-    state: ProtocolState,
-}
+type WaylandClient = wayland::Client<ProtocolState>;
 
-/// Build the workspace buttons for the taskbar. Returns an empty box when the
-/// compositor does not advertise `ext_workspace_manager_v1`.
 pub fn build() -> GtkBox {
-    let container = GtkBox::new(gtk4::Orientation::Horizontal, 2);
-    container.add_css_class("workspace-switcher");
+    let builder = Builder::from_string(include_str!("../data/workspaces.ui"));
+    let container: GtkBox = builder
+        .object("workspaces_box")
+        .expect("workspaces.ui is missing workspaces_box");
 
     let Ok(connection) = Connection::connect_to_env() else {
         return container;
@@ -65,20 +49,16 @@ pub fn build() -> GtkBox {
     if queue.roundtrip(&mut protocol_state).is_err() || protocol_state.manager.is_none() {
         return container;
     }
-    // The bind happened while dispatching the registry globals above, so its
-    // request is still queued. A second roundtrip flushes it and waits for the
-    // initial workspace snapshot (`done`), which `refresh` needs to render.
     if queue.roundtrip(&mut protocol_state).is_err() {
         return container;
     }
 
-    let client = Rc::new(RefCell::new(WaylandClient {
+    let client = Rc::new(RefCell::new(wayland::Client {
         connection,
         queue,
         state: protocol_state,
     }));
 
-    install_css();
     refresh(&container, &client);
 
     let fd = client.borrow().connection.as_fd().as_raw_fd();
@@ -99,18 +79,7 @@ pub fn build() -> GtkBox {
             let result = {
                 let mut client = client_for_events.borrow_mut();
                 let WaylandClient { queue, state, .. } = &mut *client;
-                let result = queue.dispatch_pending(state);
-                if result.is_ok() {
-                    if let Some(read_guard) = queue.prepare_read() {
-                        if let Err(error) = read_guard.read() {
-                            eprintln!("Lushell workspace read failed: {error}");
-                            return gtk4::glib::ControlFlow::Break;
-                        }
-                    }
-                    queue.dispatch_pending(state).map(|_| ())
-                } else {
-                    result.map(|_| ())
-                }
+                wayland::dispatch(queue, state)
             };
 
             if let Err(error) = result {
@@ -158,9 +127,8 @@ fn refresh(container: &GtkBox, client: &Rc<RefCell<WaylandClient>>) {
 
     for (handle, name, active, _) in workspaces {
         let button = Button::with_label(&name);
-        button.add_css_class("workspace-button");
         if active {
-            button.add_css_class("active");
+            button.set_tooltip_text(Some("Active workspace"));
         }
 
         let client = client.clone();
@@ -172,19 +140,6 @@ fn refresh(container: &GtkBox, client: &Rc<RefCell<WaylandClient>>) {
         });
         container.append(&button);
     }
-}
-
-fn install_css() {
-    let Some(display) = Display::default() else {
-        return;
-    };
-    let provider = CssProvider::new();
-    provider.load_from_data(WORKSPACE_CSS);
-    gtk4::style_context_add_provider_for_display(
-        &display,
-        &provider,
-        gtk4::STYLE_PROVIDER_PRIORITY_APPLICATION,
-    );
 }
 
 impl Dispatch<wl_registry::WlRegistry, ()> for ProtocolState {

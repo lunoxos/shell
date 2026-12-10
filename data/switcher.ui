@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface>
+  <object class="GtkApplicationWindow" id="switcher_window">
+    <property name="title">Lushell Window Switcher</property>
+    <property name="decorated">false</property>
+    <property name="resizable">false</property>
+    <property name="child">
+      <object class="GtkBox" id="switcher_panel">
+        <property name="orientation">vertical</property>
+        <property name="spacing">6</property>
+        <child>
+          <object class="GtkBox" id="switcher_list">
+            <property name="orientation">vertical</property>
+            <property name="spacing">4</property>
+            <property name="width-request">340</property>
+          </object>
+        </child>
+      </object>
+    </property>
+  </object>
+</interface>

@@ -1,46 +1,43 @@
 use gtk4::{
-    ArrowType, Box as GtkBox, Image, Label, ListBox, MenuButton, Orientation, Popover, PolicyType,
-    ScrolledWindow, SearchEntry,
+    Box as GtkBox, Builder, Image, Label, ListBox, MenuButton, Orientation, Popover, SearchEntry,
     gio::{self, AppInfo},
     prelude::*,
 };
 use std::{cell::RefCell, rc::Rc};
-
-const MENU_WIDTH: i32 = 340;
-const MENU_HEIGHT: i32 = 420;
 
 struct Entry {
     app: AppInfo,
     lowercase_name: String,
 }
 
-/// The "Menu" button: a popover listing the installed applications, with search.
+pub struct AppMenu {
+    pub button: MenuButton,
+    pub popover: Popover,
+    pub search: SearchEntry,
+    pub list: ListBox,
+}
+
 pub fn build() -> MenuButton {
+    build_parts().button
+}
+
+pub fn build_parts() -> AppMenu {
+    let builder = Builder::from_string(include_str!("../data/app_menu.ui"));
+    let button: MenuButton = builder
+        .object("app_menu_button")
+        .expect("app_menu.ui is missing app_menu_button");
+    let popover: Popover = builder
+        .object("app_menu_popover")
+        .expect("app_menu.ui is missing app_menu_popover");
+    let search: SearchEntry = builder
+        .object("app_menu_search")
+        .expect("app_menu.ui is missing app_menu_search");
+    let list: ListBox = builder
+        .object("app_menu_list")
+        .expect("app_menu.ui is missing app_menu_list");
     let entries: Rc<RefCell<Vec<Entry>>> = Rc::default();
     let query: Rc<RefCell<String>> = Rc::default();
 
-    let search = SearchEntry::new();
-    search.set_placeholder_text(Some("Search applications"));
-    let list = ListBox::new();
-    let scroller = ScrolledWindow::builder()
-        .child(&list)
-        .hscrollbar_policy(PolicyType::Never)
-        .min_content_width(MENU_WIDTH)
-        .min_content_height(MENU_HEIGHT)
-        .build();
-    let content = GtkBox::new(Orientation::Vertical, 6);
-    content.set_margin_top(6);
-    content.set_margin_bottom(6);
-    content.set_margin_start(6);
-    content.set_margin_end(6);
-    content.append(&search);
-    content.append(&scroller);
-
-    let popover = Popover::new();
-    popover.set_child(Some(&content));
-    popover.set_has_arrow(false);
-
-    // Rows are in the same order as `entries`, so a row's index finds its application.
     list.set_filter_func({
         let entries = entries.clone();
         let query = query.clone();
@@ -72,7 +69,6 @@ pub fn build() -> MenuButton {
             list.invalidate_filter();
         }
     });
-    // Enter launches the first match.
     search.connect_activate({
         let entries = entries.clone();
         let query = query.clone();
@@ -88,14 +84,13 @@ pub fn build() -> MenuButton {
             }
         }
     });
-    // The search entry consumes Escape, so close the menu from its own signal.
     search.connect_stop_search({
         let popover = popover.clone();
         move |_| popover.popdown()
     });
-    // Re-read the installed applications every time the menu opens, so it is never stale.
     popover.connect_show({
         let search = search.clone();
+        let list = list.clone();
         move |_| {
             search.set_text("");
             fill(&list, &entries);
@@ -103,11 +98,12 @@ pub fn build() -> MenuButton {
         }
     });
 
-    MenuButton::builder()
-        .label("Menu")
-        .popover(&popover)
-        .direction(ArrowType::Up)
-        .build()
+    AppMenu {
+        button,
+        popover,
+        search,
+        list,
+    }
 }
 
 fn fill(list: &ListBox, entries: &Rc<RefCell<Vec<Entry>>>) {
@@ -121,7 +117,6 @@ fn fill(list: &ListBox, entries: &Rc<RefCell<Vec<Entry>>>) {
         .collect();
     apps.sort_by_cached_key(|app| app.name().to_lowercase());
 
-    // Store the entries first: the list's filter looks them up as each row is added.
     *entries.borrow_mut() = apps
         .iter()
         .map(|app| Entry {
@@ -155,18 +150,5 @@ fn matches_query(lowercase_name: &str, lowercase_query: &str) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::matches_query;
-
-    #[test]
-    fn empty_query_matches_everything() {
-        assert!(matches_query("files", ""));
-        assert!(matches_query("files", "  "));
-    }
-
-    #[test]
-    fn query_matches_anywhere_in_the_name() {
-        assert!(matches_query("text editor", "edit"));
-        assert!(!matches_query("text editor", "term"));
-    }
-}
+#[path = "tests/app_menu.rs"]
+mod tests;

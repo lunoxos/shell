@@ -1,7 +1,6 @@
 use crate::settings::{ShellSettings, WallpaperMode};
 use gtk4::{
-    Application, ApplicationWindow, ContentFit, CssProvider, Picture,
-    STYLE_PROVIDER_PRIORITY_APPLICATION, gdk, gio, prelude::*,
+    Application, ApplicationWindow, Builder, ContentFit, Picture, gdk, gio, prelude::*,
 };
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
 use std::{cell::RefCell, error::Error, io, rc::Rc};
@@ -23,8 +22,6 @@ pub fn start(app: &Application, settings: &ShellSettings) -> Result<(), Box<dyn 
     let Some(display) = gdk::Display::default() else {
         return Err(io::Error::other("wallpaper requires a default GDK display").into());
     };
-
-    install_css(&display);
 
     let monitors = display.monitors();
     let active: Rc<RefCell<Vec<MonitorWallpaper>>> = Rc::new(RefCell::new(Vec::new()));
@@ -68,18 +65,6 @@ pub fn start(app: &Application, settings: &ShellSettings) -> Result<(), Box<dyn 
     Ok(())
 }
 
-fn install_css(display: &gdk::Display) {
-    let style = CssProvider::new();
-    style.load_from_data(
-        "window.lushell-wallpaper, window.lushell-wallpaper picture { background-color: transparent; }",
-    );
-    gtk4::style_context_add_provider_for_display(
-        display,
-        &style,
-        STYLE_PROVIDER_PRIORITY_APPLICATION,
-    );
-}
-
 fn sync_monitors(
     app: &Application,
     model: &gio::ListModel,
@@ -116,25 +101,27 @@ fn sync_monitors(
     }
 }
 
+pub fn build_window(app: &Application) -> (ApplicationWindow, Picture) {
+    let builder = Builder::from_string(include_str!("../data/wallpaper.ui"));
+    let window: ApplicationWindow = builder
+        .object("wallpaper_window")
+        .expect("wallpaper.ui is missing wallpaper_window");
+    let picture: Picture = builder
+        .object("wallpaper_picture")
+        .expect("wallpaper.ui is missing wallpaper_picture");
+    window.set_application(Some(app));
+    (window, picture)
+}
+
 fn create_monitor_wallpaper(
     app: &Application,
     monitor: &gdk::Monitor,
     settings: &ShellSettings,
 ) -> Result<MonitorWallpaper, Box<dyn Error>> {
-    let picture = Picture::new();
-    picture.set_can_shrink(true);
-    picture.set_hexpand(true);
-    picture.set_vexpand(true);
+    let (window, picture) = build_window(app);
+
     let connector = monitor.connector();
     apply_wallpaper_for_monitor(&picture, settings, connector.as_deref())?;
-
-    let window = ApplicationWindow::builder()
-        .application(app)
-        .title("Lushell Wallpaper")
-        .decorated(false)
-        .child(&picture)
-        .build();
-    window.add_css_class("lushell-wallpaper");
 
     window.init_layer_shell();
     window.set_monitor(Some(monitor));
@@ -195,7 +182,7 @@ fn apply_wallpaper_values(
     Ok(())
 }
 
-fn content_fit(mode: WallpaperMode) -> ContentFit {
+pub fn content_fit(mode: WallpaperMode) -> ContentFit {
     match mode {
         WallpaperMode::Center => ContentFit::ScaleDown,
         WallpaperMode::Fill => ContentFit::Cover,
