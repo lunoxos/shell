@@ -95,14 +95,18 @@ impl ShellSettings {
 fn load_schema(
     parent: Option<&SettingsSchemaSource>,
 ) -> Result<gio::SettingsSchema, Box<dyn Error>> {
-    let source =
+    let compiled =
         SettingsSchemaSource::from_directory(env!("LUSHELL_SCHEMA_DIR"), parent, false)?;
-    Ok(source.lookup(SCHEMA_ID, true).ok_or_else(|| {
-        io::Error::new(
-            io::ErrorKind::NotFound,
-            format!("GSettings schema {SCHEMA_ID} was not compiled"),
-        )
-    })?)
+    let schema = compiled
+        .lookup(SCHEMA_ID, true)
+        .or_else(|| parent.and_then(|source| source.lookup(SCHEMA_ID, true)))
+        .ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::NotFound,
+                format!("GSettings schema {SCHEMA_ID} was not compiled"),
+            )
+        })?;
+    Ok(schema)
 }
 
 pub fn resolve_wallpaper_for_monitor(
@@ -129,5 +133,5 @@ pub fn resolve_wallpaper_for_monitor(
 }
 
 #[cfg(test)]
-#[path = "tests/settings.rs"]
+#[path = "../tests/unit/settings.rs"]
 mod tests;

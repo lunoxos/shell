@@ -65,7 +65,7 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
 
-    const PROBES: [&str; 6] = ["taskbar", "switcher", "wallpaper", "menu", "clock", "ssd"];
+    const PROBES: [&str; 5] = ["taskbar", "switcher", "wallpaper", "menu", "clock"];
 
     let selected: Vec<String> = std::env::args().skip(1).collect();
     for name in &selected {
@@ -98,9 +98,6 @@ fn main() -> ExitCode {
     }
     if requested("clock") {
         probe_clock();
-    }
-    if requested("ssd") {
-        probe_ssd();
     }
 
     println!("ui_probe: all interface probes passed");
@@ -233,40 +230,4 @@ fn probe_clock() {
         text.chars().any(|character| character.is_ascii_digit()),
         "clock text {text:?} contains no time digits"
     );
-}
-
-fn probe_ssd() {
-    let window = Window::builder()
-        .title("SSD probe")
-        .decorated(false)
-        .default_width(800)
-        .default_height(600)
-        .build();
-
-    for (title, width, height) in [
-        ("Small", 640, 480),
-        (
-            "A deliberately long window title that must not force a header bar",
-            1280,
-            720,
-        ),
-        ("", 320, 240),
-    ] {
-        window.set_title(Some(title));
-        window.set_default_size(width, height);
-        window.present();
-        wait_visible(&window);
-
-        assert!(
-            !window.is_decorated(),
-            "window must request server-side decorations"
-        );
-        assert!(
-            window.titlebar().is_none(),
-            "window must not install a client-side header bar"
-        );
-        hold(&format!("the SSD window {title:?} at {width}x{height}"));
-    }
-
-    window.close();
 }

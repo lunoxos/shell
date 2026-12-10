@@ -236,5 +236,5 @@ fn refresh_buttons(row: &GtkBox, empty_label: &Label, client: &Rc<RefCell<Waylan
 }
 
 #[cfg(test)]
-#[path = "../tests/taskbar.rs"]
+#[path = "../../tests/unit/taskbar.rs"]
 mod tests;

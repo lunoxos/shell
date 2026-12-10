@@ -150,5 +150,5 @@ fn matches_query(lowercase_name: &str, lowercase_query: &str) -> bool {
 }
 
 #[cfg(test)]
-#[path = "tests/app_menu.rs"]
+#[path = "../tests/unit/app_menu.rs"]
 mod tests;
