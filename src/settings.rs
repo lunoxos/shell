@@ -96,9 +96,9 @@ fn load_schema(
     parent: Option<&SettingsSchemaSource>,
 ) -> Result<gio::SettingsSchema, Box<dyn Error>> {
     let compiled =
-        SettingsSchemaSource::from_directory(env!("LUSHELL_SCHEMA_DIR"), parent, false)?;
+        SettingsSchemaSource::from_directory(env!("LUSHELL_SCHEMA_DIR"), parent, false).ok();
     let schema = compiled
-        .lookup(SCHEMA_ID, true)
+        .and_then(|source| source.lookup(SCHEMA_ID, true))
         .or_else(|| parent.and_then(|source| source.lookup(SCHEMA_ID, true)))
         .ok_or_else(|| {
             io::Error::new(
