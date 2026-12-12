@@ -22,5 +22,10 @@
       <default>{}</default>
       <summary>Per-monitor wallpaper scaling modes keyed by output connector name</summary>
     </key>
+    <key name="scroll-fade" type="b">
+      <default>true</default>
+      <summary>Fade effect on scrollboxes</summary>
+      <description>Lists in the panel and app menu fade out at the edges where more content can be scrolled into view.</description>
+    </key>
   </schema>
 </schemalist>

@@ -17,5 +17,4 @@ fn main() {
     }
 
     println!("cargo:rerun-if-changed=data/org.lunox.lushell.gschema.xml");
-    println!("cargo:rustc-env=LUSHELL_SCHEMA_DIR={out_dir}");
 }

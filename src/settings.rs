@@ -92,11 +92,35 @@ impl ShellSettings {
     }
 }
 
+const COMPILED_SCHEMAS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/gschemas.compiled"));
+
+fn schema_dir_from(compiled: &'static [u8], name: &str) -> Result<std::path::PathBuf, String> {
+    let runtime_dir = std::env::var_os("XDG_RUNTIME_DIR")
+        .filter(|dir| !dir.is_empty())
+        .ok_or("XDG_RUNTIME_DIR is not set")?;
+    let hash = compiled
+        .iter()
+        .fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
+            (hash ^ u64::from(*byte)).wrapping_mul(0x0100_0000_01b3)
+        });
+    let dir = std::path::Path::new(&runtime_dir).join(format!("{name}-schemas-{hash:016x}"));
+    let file = dir.join("gschemas.compiled");
+    if std::fs::read(&file).ok().as_deref() == Some(compiled) {
+        return Ok(dir);
+    }
+    std::fs::create_dir_all(&dir).map_err(|error| error.to_string())?;
+    let partial = dir.join(format!("gschemas.compiled.{}", std::process::id()));
+    std::fs::write(&partial, compiled).map_err(|error| error.to_string())?;
+    std::fs::rename(&partial, &file).map_err(|error| error.to_string())?;
+    Ok(dir)
+}
+
 fn load_schema(
     parent: Option<&SettingsSchemaSource>,
 ) -> Result<gio::SettingsSchema, Box<dyn Error>> {
-    let compiled =
-        SettingsSchemaSource::from_directory(env!("LUSHELL_SCHEMA_DIR"), parent, false).ok();
+    let compiled = schema_dir_from(COMPILED_SCHEMAS, "lushell")
+        .ok()
+        .and_then(|dir| SettingsSchemaSource::from_directory(&dir, parent, false).ok());
     let schema = compiled
         .and_then(|source| source.lookup(SCHEMA_ID, true))
         .or_else(|| parent.and_then(|source| source.lookup(SCHEMA_ID, true)))

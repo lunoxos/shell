@@ -1,0 +1,9 @@
+[package]
+name = "lunox-frames"
+version = "0.1.0"
+edition = "2024"
+autotests = false
+
+[dependencies]
+gtk = "0.18"
+cairo-rs = { version = "0.18", features = ["png"] }
