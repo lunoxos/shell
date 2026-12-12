@@ -108,3 +108,13 @@ fn the_chosen_menu_entry_goes_back_as_a_single_safe_word() {
     assert_eq!(super::encode_action(12, "toggle-maximize"), b"ACTION 12 toggle-maximize\n".to_vec());
     assert_eq!(super::encode_action(3, "close\nRENDER"), b"ACTION 3 closeRENDER\n".to_vec());
 }
+
+#[test]
+fn lunox_can_open_and_close_the_not_responding_dialog() {
+    let mut buffer = b"HANG 4 5\nFilesCLOSE 4\n".to_vec();
+    assert_eq!(
+        take_request(&mut buffer),
+        Ok(Some(Request::Hang { id: 4, app_name: "Files".into() }))
+    );
+    assert_eq!(take_request(&mut buffer), Ok(Some(Request::Close { id: 4 })));
+}

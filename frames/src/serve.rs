@@ -34,6 +34,17 @@ fn answer(painter: &Rc<Painter>, request: Request) {
     let writer = &painter.writer;
     let (id, frame) = match request {
         Request::Render { id, frame } => (id, frame),
+        Request::Hang { id, app_name } => {
+            let painter = painter.clone();
+            crate::hang::show_hang_dialog(id, &app_name, move |action| {
+                send(&painter.writer, &protocol::encode_action(id, action));
+            });
+            return;
+        }
+        Request::Close { id } => {
+            crate::hang::close_hang_dialog(id);
+            return;
+        }
         Request::Menu {
             id,
             x,

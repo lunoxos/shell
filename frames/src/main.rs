@@ -1,3 +1,4 @@
+mod hang;
 mod menu;
 mod options;
 mod protocol;

@@ -11,6 +11,8 @@ pub enum Request {
     Render { id: u32, frame: Frame },
     Shadow { id: u32, scale: i32, active: bool, tiled: bool },
     Menu { id: u32, x: i32, y: i32, maximized: bool, monitor: String },
+    Hang { id: u32, app_name: String },
+    Close { id: u32 },
 }
 
 fn button_token(token: &str) -> Result<Option<Button>, String> {
@@ -85,6 +87,25 @@ pub fn take_request(buffer: &mut Vec<u8>) -> Result<Option<Request>, String> {
                 active: flags & FLAG_ACTIVE != 0,
                 tiled: flags & FLAG_TILED != 0,
             }))
+        }
+        Some("HANG") => {
+            let id = number(tokens.next(), "dialog id")?;
+            let name_bytes: usize = number(tokens.next(), "name length")?;
+            if name_bytes > MAX_TITLE_BYTES {
+                return Err(format!("request out of range: {header}"));
+            }
+            let end = newline + 1 + name_bytes;
+            if buffer.len() < end {
+                return Ok(None);
+            }
+            let app_name = String::from_utf8_lossy(&buffer[newline + 1..end]).into_owned();
+            buffer.drain(..end);
+            Ok(Some(Request::Hang { id, app_name }))
+        }
+        Some("CLOSE") => {
+            let id = number(tokens.next(), "dialog id")?;
+            buffer.drain(..=newline);
+            Ok(Some(Request::Close { id }))
         }
         Some("MENU") => {
             let id = number(tokens.next(), "menu id")?;
