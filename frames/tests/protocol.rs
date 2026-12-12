@@ -86,3 +86,25 @@ fn a_shadow_reply_says_how_far_it_reaches_past_each_side() {
     expected.extend_from_slice(&[1, 2, 3, 4]);
     assert_eq!(message, expected);
 }
+
+#[test]
+fn a_menu_request_names_where_to_open_and_on_which_screen() {
+    let mut buffer = b"MENU 12 640 47 2 12\nQEMU Monitor".to_vec();
+    assert_eq!(
+        take_request(&mut buffer),
+        Ok(Some(Request::Menu {
+            id: 12,
+            x: 640,
+            y: 47,
+            maximized: true,
+            monitor: "QEMU Monitor".into(),
+        }))
+    );
+    assert!(take_request(&mut b"MENU 1 -5 0 0 0\n".to_vec()).is_err());
+}
+
+#[test]
+fn the_chosen_menu_entry_goes_back_as_a_single_safe_word() {
+    assert_eq!(super::encode_action(12, "toggle-maximize"), b"ACTION 12 toggle-maximize\n".to_vec());
+    assert_eq!(super::encode_action(3, "close\nRENDER"), b"ACTION 3 closeRENDER\n".to_vec());
+}

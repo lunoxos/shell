@@ -10,6 +10,7 @@ pub const FLAG_TILED: u32 = 4;
 pub enum Request {
     Render { id: u32, frame: Frame },
     Shadow { id: u32, scale: i32, active: bool, tiled: bool },
+    Menu { id: u32, x: i32, y: i32, maximized: bool, monitor: String },
 }
 
 fn button_token(token: &str) -> Result<Option<Button>, String> {
@@ -85,6 +86,29 @@ pub fn take_request(buffer: &mut Vec<u8>) -> Result<Option<Request>, String> {
                 tiled: flags & FLAG_TILED != 0,
             }))
         }
+        Some("MENU") => {
+            let id = number(tokens.next(), "menu id")?;
+            let x: i32 = number(tokens.next(), "x")?;
+            let y: i32 = number(tokens.next(), "y")?;
+            let flags: u32 = number(tokens.next(), "flags")?;
+            let monitor_bytes: usize = number(tokens.next(), "monitor length")?;
+            if monitor_bytes > MAX_TITLE_BYTES || !(0..=65535).contains(&x) || !(0..=65535).contains(&y) {
+                return Err(format!("request out of range: {header}"));
+            }
+            let end = newline + 1 + monitor_bytes;
+            if buffer.len() < end {
+                return Ok(None);
+            }
+            let monitor = String::from_utf8_lossy(&buffer[newline + 1..end]).into_owned();
+            buffer.drain(..end);
+            Ok(Some(Request::Menu {
+                id,
+                x,
+                y,
+                maximized: flags & FLAG_MAXIMIZED != 0,
+                monitor,
+            }))
+        }
         _ => Err(format!("unknown request {header}")),
     }
 }
@@ -119,6 +143,11 @@ pub fn encode_shadow(id: u32, shadow: &crate::shadow::CroppedShadow) -> Vec<u8> 
     .into_bytes();
     message.extend_from_slice(&shadow.pixels);
     message
+}
+
+pub fn encode_action(id: u32, action: &str) -> Vec<u8> {
+    let action: String = action.chars().filter(|character| character.is_ascii_alphanumeric() || *character == '-').collect();
+    format!("ACTION {id} {action}\n").into_bytes()
 }
 
 pub const THEME_CHANGED: &[u8] = b"THEME\n";

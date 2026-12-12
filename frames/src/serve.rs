@@ -20,9 +20,39 @@ fn send(writer: &Rc<RefCell<UnixStream>>, message: &[u8]) {
     }
 }
 
-fn answer(writer: &Rc<RefCell<UnixStream>>, request: Request) {
+struct Painter {
+    writer: Rc<RefCell<UnixStream>>,
+    menu_open: std::cell::Cell<bool>,
+    held: RefCell<Vec<Request>>,
+}
+
+fn answer(painter: &Rc<Painter>, request: Request) {
+    if painter.menu_open.get() {
+        painter.held.borrow_mut().push(request);
+        return;
+    }
+    let writer = &painter.writer;
     let (id, frame) = match request {
         Request::Render { id, frame } => (id, frame),
+        Request::Menu {
+            id,
+            x,
+            y,
+            maximized,
+            monitor,
+        } => {
+            painter.menu_open.set(true);
+            let painter = painter.clone();
+            crate::menu::show_window_menu(&monitor, x, y, maximized, move |action| {
+                send(&painter.writer, &protocol::encode_action(id, action));
+                painter.menu_open.set(false);
+                let held: Vec<Request> = painter.held.borrow_mut().drain(..).collect();
+                for request in held {
+                    answer(&painter, request);
+                }
+            });
+            return;
+        }
         Request::Shadow { id, scale, active, tiled } => {
             match render::render_shadow(scale, active, tiled) {
                 Ok(shadow) => send(writer, &protocol::encode_shadow(id, &shadow)),
@@ -58,6 +88,11 @@ pub fn serve(socket: &Path) -> Result<(), String> {
             .map_err(|error| format!("cannot duplicate the Lunox connection: {error}"))?,
     ));
     render::settle(STARTUP_SETTLE);
+    let painter = Rc::new(Painter {
+        writer: writer.clone(),
+        menu_open: std::cell::Cell::new(false),
+        held: RefCell::new(Vec::new()),
+    });
 
     if let Some(settings) = gtk::Settings::default() {
         let notify = {
@@ -88,7 +123,7 @@ pub fn serve(socket: &Path) -> Result<(), String> {
             }
             loop {
                 match protocol::take_request(&mut buffer) {
-                    Ok(Some(request)) => answer(&writer, request),
+                    Ok(Some(request)) => answer(&painter, request),
                     Ok(None) => break,
                     Err(error) => {
                         eprintln!("lunox-frames: bad request from Lunox: {error}");

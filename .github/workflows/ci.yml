@@ -12,7 +12,7 @@ jobs:
       - name: Install build dependencies
         run: >
           dnf install -y git gcc rust cargo pkgconf-pkg-config
-          wayland-devel glib2-devel gtk4-devel gtk4-layer-shell-devel gtk3-devel
+          wayland-devel glib2-devel gtk4-devel gtk4-layer-shell-devel gtk3-devel gtk-layer-shell-devel
       - uses: actions/checkout@v4
       - name: Build
         run: cargo build --locked

@@ -1,3 +1,4 @@
+mod menu;
 mod options;
 mod protocol;
 mod render;
