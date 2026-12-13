@@ -36,6 +36,7 @@ struct SwitcherState {
 struct SwitcherUi {
     window: ApplicationWindow,
     list_box: GtkBox,
+    osd: crate::osd::Osd,
 }
 
 pub fn start(app: &Application) -> Result<(), Box<dyn Error>> {
@@ -64,7 +65,11 @@ pub fn start(app: &Application) -> Result<(), Box<dyn Error>> {
     window.set_anchor(Edge::Right, false);
 
     let state = Rc::new(RefCell::new(SwitcherState::default()));
-    let ui = Rc::new(SwitcherUi { window, list_box });
+    let ui = Rc::new(SwitcherUi {
+        window,
+        list_box,
+        osd: crate::osd::Osd::new(app),
+    });
 
     connect_or_retry(state, ui, 0);
     Ok(())
@@ -191,6 +196,10 @@ fn process_lines(state: &Rc<RefCell<SwitcherState>>, ui: &Rc<SwitcherUi>) {
                 (selected, items)
             };
             render_switcher(state, ui, &items, selected);
+        } else if let Some(rest) = trimmed.strip_prefix("OSD ") {
+            if let Some(level) = crate::osd::parse_osd(rest) {
+                ui.osd.show(level);
+            }
         } else if trimmed == "HIDE" {
             let mut client = state.borrow_mut();
             client.pending_items.clear();

@@ -1,6 +1,7 @@
 pub mod app_menu;
 pub mod app_scope;
 pub mod clock;
+pub mod osd;
 pub mod polkit;
 pub mod settings;
 pub mod switcher;
