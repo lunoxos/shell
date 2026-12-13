@@ -107,15 +107,19 @@ pub fn build_parts() -> AppMenu {
 }
 
 fn fill(list: &ListBox, entries: &Rc<RefCell<Vec<Entry>>>) {
-    while let Some(child) = list.first_child() {
-        list.remove(&child);
-    }
-
     let mut apps: Vec<AppInfo> = AppInfo::all()
         .into_iter()
         .filter(|app| app.should_show())
         .collect();
     apps.sort_by_cached_key(|app| app.name().to_lowercase());
+    let unchanged = entries.borrow().iter().map(|entry| entry.app.id()).eq(apps.iter().map(|app| app.id()));
+    if unchanged {
+        return;
+    }
+
+    while let Some(child) = list.first_child() {
+        list.remove(&child);
+    }
 
     *entries.borrow_mut() = apps
         .iter()
