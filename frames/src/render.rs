@@ -26,6 +26,16 @@ pub fn settle(duration: Duration) {
     }
 }
 
+fn lay_out(window: &gtk::OffscreenWindow, header: &gtk::HeaderBar, fallback: Duration) {
+    while gtk::events_pending() {
+        gtk::main_iteration_do(false);
+    }
+    window.check_resize();
+    if header.allocated_width() <= 1 || header.allocated_height() <= 1 {
+        settle(fallback);
+    }
+}
+
 pub fn init_gtk() -> bool {
     if gtk::init().is_err() {
         return false;
@@ -83,7 +93,7 @@ pub fn render_titlebar(frame: &Frame, settle_time: Duration) -> Result<Rendered,
     }
     window.add(&header);
     window.show_all();
-    settle(settle_time);
+    lay_out(&window, &header, settle_time);
 
     if frame.active {
         window.unset_state_flags(gtk::StateFlags::BACKDROP);
@@ -118,8 +128,7 @@ pub fn render_titlebar(frame: &Frame, settle_time: Duration) -> Result<Rendered,
         }
     }
     window.reset_style();
-    window.queue_draw();
-    settle(settle_time);
+    lay_out(&window, &header, settle_time);
 
     let width = header.allocated_width();
     let height = header.allocated_height();

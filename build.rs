@@ -17,4 +17,6 @@ fn main() {
     }
 
     println!("cargo:rerun-if-changed=data/org.lunox.lushell.gschema.xml");
+    println!("cargo:rustc-link-lib=dylib:+verbatim=libpolkit-agent-1.so.0");
+    println!("cargo:rustc-link-lib=dylib:+verbatim=libpolkit-gobject-1.so.0");
 }

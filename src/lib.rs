@@ -1,6 +1,7 @@
 pub mod app_menu;
 pub mod app_scope;
 pub mod clock;
+pub mod polkit;
 pub mod settings;
 pub mod switcher;
 pub mod taskbar;
@@ -30,6 +31,9 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         }
         if let Err(error) = switcher::start(app) {
             eprintln!("failed to start Lushell window switcher: {error}");
+        }
+        if let Err(error) = polkit::start(app) {
+            eprintln!("failed to start the Lushell password dialog: {error}");
         }
     });
 
