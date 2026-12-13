@@ -4,6 +4,7 @@ pub mod clock;
 pub mod osd;
 pub mod polkit;
 pub mod settings;
+pub mod source_picker;
 pub mod switcher;
 pub mod taskbar;
 pub mod ui;
