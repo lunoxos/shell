@@ -1,6 +1,6 @@
 use gtk4::{
     Box as GtkBox, Builder, Image, Label, ListBox, MenuButton, Orientation, Popover, SearchEntry,
-    gio::{self, AppInfo},
+    gio::AppInfo,
     prelude::*,
 };
 use std::{cell::RefCell, rc::Rc};
@@ -139,7 +139,7 @@ fn fill(list: &ListBox, entries: &Rc<RefCell<Vec<Entry>>>) {
 }
 
 fn launch(app: &AppInfo, popover: &Popover) {
-    if let Err(error) = app.launch(&[], None::<&gio::AppLaunchContext>) {
+    if let Err(error) = app.launch(&[], Some(&crate::app_scope::launch_context())) {
         eprintln!("failed to launch {}: {error}", app.name());
     }
     popover.popdown();
