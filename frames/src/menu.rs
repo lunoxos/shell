@@ -10,6 +10,7 @@ pub enum MenuItem {
     Restore,
     Move,
     Resize,
+    AlwaysOnTop,
     Close,
 }
 
@@ -20,6 +21,7 @@ impl MenuItem {
             MenuItem::Maximize | MenuItem::Restore => "toggle-maximize",
             MenuItem::Move => "move",
             MenuItem::Resize => "resize",
+            MenuItem::AlwaysOnTop => "toggle-above",
             MenuItem::Close => "close",
         }
     }
@@ -31,6 +33,7 @@ impl MenuItem {
             MenuItem::Restore => "_Restore",
             MenuItem::Move => "_Move",
             MenuItem::Resize => "_Resize",
+            MenuItem::AlwaysOnTop => "Always on _Top",
             MenuItem::Close => "_Close",
         }
     }
@@ -48,6 +51,8 @@ pub fn menu_items(maximized: bool) -> Vec<Option<MenuItem>> {
         items.push(Some(MenuItem::Resize));
     }
     items.push(None);
+    items.push(Some(MenuItem::AlwaysOnTop));
+    items.push(None);
     items.push(Some(MenuItem::Close));
     items
 }
@@ -60,7 +65,7 @@ fn monitor_for(display: &gdk::Display, model: &str) -> Option<gdk::Monitor> {
         .or_else(|| display.monitor(0))
 }
 
-pub fn show_window_menu(model: &str, x: i32, y: i32, maximized: bool, done: impl Fn(&str) + 'static) {
+pub fn show_window_menu(model: &str, x: i32, y: i32, maximized: bool, above: bool, done: impl Fn(&str) + 'static) {
     let anchor = gtk::Window::new(gtk::WindowType::Toplevel);
     anchor.init_layer_shell();
     anchor.set_layer(Layer::Overlay);
@@ -92,8 +97,13 @@ pub fn show_window_menu(model: &str, x: i32, y: i32, maximized: bool, done: impl
             menu.append(&gtk::SeparatorMenuItem::new());
             continue;
         };
-        let label = glib::dgettext(Some("gtk30"), item.gtk_label());
-        let entry = gtk::MenuItem::with_mnemonic(&label);
+        let entry = if item == MenuItem::AlwaysOnTop {
+            let check = gtk::CheckMenuItem::with_mnemonic(item.gtk_label());
+            check.set_active(above);
+            check.upcast::<gtk::MenuItem>()
+        } else {
+            gtk::MenuItem::with_mnemonic(&glib::dgettext(Some("gtk30"), item.gtk_label()))
+        };
         let finished = finished.clone();
         let done = done.clone();
         entry.connect_activate(move |_| {

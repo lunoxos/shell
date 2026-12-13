@@ -50,11 +50,12 @@ fn answer(painter: &Rc<Painter>, request: Request) {
             x,
             y,
             maximized,
+            above,
             monitor,
         } => {
             painter.menu_open.set(true);
             let painter = painter.clone();
-            crate::menu::show_window_menu(&monitor, x, y, maximized, move |action| {
+            crate::menu::show_window_menu(&monitor, x, y, maximized, above, move |action| {
                 send(&painter.writer, &protocol::encode_action(id, action));
                 painter.menu_open.set(false);
                 let held: Vec<Request> = painter.held.borrow_mut().drain(..).collect();

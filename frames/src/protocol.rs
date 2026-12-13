@@ -5,12 +5,13 @@ pub const MAX_HEADER_BYTES: usize = 256;
 pub const FLAG_ACTIVE: u32 = 1;
 pub const FLAG_MAXIMIZED: u32 = 2;
 pub const FLAG_TILED: u32 = 4;
+pub const FLAG_ABOVE: u32 = 8;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Request {
     Render { id: u32, frame: Frame },
     Shadow { id: u32, scale: i32, active: bool, tiled: bool },
-    Menu { id: u32, x: i32, y: i32, maximized: bool, monitor: String },
+    Menu { id: u32, x: i32, y: i32, maximized: bool, above: bool, monitor: String },
     Hang { id: u32, app_name: String },
     Close { id: u32 },
 }
@@ -127,6 +128,7 @@ pub fn take_request(buffer: &mut Vec<u8>) -> Result<Option<Request>, String> {
                 x,
                 y,
                 maximized: flags & FLAG_MAXIMIZED != 0,
+                above: flags & FLAG_ABOVE != 0,
                 monitor,
             }))
         }

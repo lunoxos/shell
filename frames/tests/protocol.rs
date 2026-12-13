@@ -97,9 +97,12 @@ fn a_menu_request_names_where_to_open_and_on_which_screen() {
             x: 640,
             y: 47,
             maximized: true,
+            above: false,
             monitor: "QEMU Monitor".into(),
         }))
     );
+    let mut buffer = b"MENU 3 10 10 8 1\nM".to_vec();
+    assert!(matches!(take_request(&mut buffer), Ok(Some(Request::Menu { above: true, maximized: false, .. }))));
     assert!(take_request(&mut b"MENU 1 -5 0 0 0\n".to_vec()).is_err());
 }
 
