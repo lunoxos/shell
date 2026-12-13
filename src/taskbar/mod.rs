@@ -16,8 +16,24 @@ use std::{
     os::fd::{AsFd, AsRawFd},
     rc::Rc,
 };
-use wayland_client::Connection;
-use wayland_protocols_wlr::foreign_toplevel::v1::client::zwlr_foreign_toplevel_handle_v1::State;
+use wayland_client::protocol::wl_surface::WlSurface;
+use wayland_protocols_wlr::foreign_toplevel::v1::client::zwlr_foreign_toplevel_handle_v1::{
+    State, ZwlrForeignToplevelHandleV1,
+};
+
+type ButtonRectangle = (i32, i32, i32, i32);
+
+struct TaskbarButton {
+    button: Button,
+    handle: ZwlrForeignToplevelHandleV1,
+    sent: Option<ButtonRectangle>,
+}
+
+type TaskbarButtons = Rc<RefCell<Vec<TaskbarButton>>>;
+
+pub fn rectangle_to_send(bounds: Option<ButtonRectangle>, sent: Option<ButtonRectangle>) -> Option<ButtonRectangle> {
+    bounds.filter(|bounds| bounds.2 > 0 && bounds.3 > 0 && Some(*bounds) != sent)
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WindowView {
@@ -55,6 +71,26 @@ fn click_action(minimized: bool, activated: bool) -> ClickAction {
     }
 }
 
+type ToplevelSnapshot = Vec<(wayland_client::backend::ObjectId, String, String, bool, bool, bool)>;
+
+fn snapshot(state: &ProtocolState) -> ToplevelSnapshot {
+    use wayland_client::Proxy;
+    state
+        .toplevels
+        .iter()
+        .map(|toplevel| {
+            (
+                toplevel.handle.id(),
+                toplevel.title.clone(),
+                toplevel.app_id.clone(),
+                toplevel.minimized,
+                toplevel.activated,
+                toplevel.ready,
+            )
+        })
+        .collect()
+}
+
 fn has_state(states: &[u8], wanted: State) -> bool {
     states
         .chunks_exact(4)
@@ -69,7 +105,8 @@ pub fn start(app: &Application) -> Result<(), Box<dyn Error>> {
         .into());
     }
 
-    let connection = Connection::connect_to_env()?;
+    let connection = wayland::gtk_connection()
+        .ok_or_else(|| io::Error::other("the taskbar needs GTK to run on Wayland"))?;
     let mut queue = connection.new_event_queue();
     let queue_handle = queue.handle();
     let mut protocol_state = ProtocolState::default();
@@ -122,12 +159,15 @@ pub fn start(app: &Application) -> Result<(), Box<dyn Error>> {
     window.set_exclusive_zone(48);
     window.set_default_size(640, 48);
     window.present();
-    refresh_buttons(&row, &empty_label, &client);
+    let buttons: TaskbarButtons = Rc::new(RefCell::new(Vec::new()));
+    refresh_buttons(&row, &empty_label, &client, &buttons);
+    send_button_rectangles_after_paint(&window, &client, &buttons);
 
     let fd = client.borrow().connection.as_fd().as_raw_fd();
     let client_for_events = client.clone();
     let row_for_events = row.clone();
     let empty_for_events = empty_label.clone();
+    let buttons_for_events = buttons.clone();
     gtk4::glib::source::unix_fd_add_local(
         fd,
         gtk4::glib::IOCondition::IN,
@@ -143,14 +183,20 @@ pub fn start(app: &Application) -> Result<(), Box<dyn Error>> {
             let result = {
                 let mut client = client_for_events.borrow_mut();
                 let WaylandClient { queue, state, .. } = &mut *client;
-                wayland::dispatch(queue, state)
+                let before = snapshot(state);
+                wayland::dispatch(queue, state).map(|()| snapshot(state) != before)
             };
 
-            if let Err(error) = result {
-                eprintln!("Lushell Wayland dispatch failed: {error}");
-                return gtk4::glib::ControlFlow::Break;
+            let changed = match result {
+                Ok(changed) => changed,
+                Err(error) => {
+                    eprintln!("Lushell Wayland dispatch failed: {error}");
+                    return gtk4::glib::ControlFlow::Break;
+                }
+            };
+            if changed {
+                refresh_buttons(&row_for_events, &empty_for_events, &client_for_events, &buttons_for_events);
             }
-            refresh_buttons(&row_for_events, &empty_for_events, &client_for_events);
             if let Err(error) = client_for_events.borrow().connection.flush() {
                 eprintln!("Lushell Wayland flush failed: {error}");
             }
@@ -186,13 +232,66 @@ pub fn render_views(row: &GtkBox, empty_label: &Label, views: &[WindowView]) -> 
         .collect()
 }
 
-fn refresh_buttons(row: &GtkBox, empty_label: &Label, client: &Rc<RefCell<WaylandClient>>) {
+fn send_button_rectangles_after_paint(
+    window: &ApplicationWindow,
+    client: &Rc<RefCell<WaylandClient>>,
+    buttons: &TaskbarButtons,
+) {
+    let Some(surface) = window.surface() else {
+        return;
+    };
+    let clock = surface.frame_clock();
+    let window = window.clone();
+    let client = client.clone();
+    let buttons = buttons.clone();
+    clock.connect_after_paint(move |_| {
+        let wl_surface = wayland::gtk_surface(&client.borrow().connection, &surface);
+        if let Some(wl_surface) = wl_surface {
+            send_button_rectangles(&window, &wl_surface, &client, &buttons);
+        }
+    });
+}
+
+fn send_button_rectangles(
+    window: &ApplicationWindow,
+    wl_surface: &WlSurface,
+    client: &Rc<RefCell<WaylandClient>>,
+    buttons: &TaskbarButtons,
+) {
+    let mut sent_any = false;
+    for entry in buttons.borrow_mut().iter_mut() {
+        let bounds = entry.button.compute_bounds(window).map(|bounds| {
+            (
+                bounds.x().round() as i32,
+                bounds.y().round() as i32,
+                bounds.width().round() as i32,
+                bounds.height().round() as i32,
+            )
+        });
+        if let Some((x, y, width, height)) = rectangle_to_send(bounds, entry.sent) {
+            entry.handle.set_rectangle(wl_surface, x, y, width, height);
+            entry.sent = Some((x, y, width, height));
+            sent_any = true;
+        }
+    }
+    if sent_any && let Err(error) = client.borrow().connection.flush() {
+        eprintln!("failed to send taskbar button positions: {error}");
+    }
+}
+
+fn refresh_buttons(
+    row: &GtkBox,
+    empty_label: &Label,
+    client: &Rc<RefCell<WaylandClient>>,
+    taskbar_buttons: &TaskbarButtons,
+) {
     let client_state = client.borrow();
     let Some(seat) = client_state.state.seat.clone() else {
         while let Some(child) = row.first_child() {
             row.remove(&child);
         }
         row.append(empty_label);
+        taskbar_buttons.borrow_mut().clear();
         return;
     };
     let windows: Vec<_> = client_state
@@ -215,6 +314,15 @@ fn refresh_buttons(row: &GtkBox, empty_label: &Label, client: &Rc<RefCell<Waylan
 
     let views: Vec<_> = windows.iter().map(|(_, view)| view.clone()).collect();
     let buttons = render_views(row, empty_label, &views);
+    *taskbar_buttons.borrow_mut() = buttons
+        .iter()
+        .zip(&windows)
+        .map(|(button, (handle, _))| TaskbarButton {
+            button: button.clone(),
+            handle: handle.clone(),
+            sent: None,
+        })
+        .collect();
 
     for (button, (handle, view)) in buttons.into_iter().zip(windows) {
         let action = click_action(view.minimized, view.activated);
