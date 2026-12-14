@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Panel
+Comment=The bar along the bottom of the screen, with room for other plugins
+Icon=preferences-desktop
+X-Lunox-Plugin=true
+X-Lunox-Ui=panel.ui
+
+[X-Lunox Window panel]
+Layer=top
+Anchor=left;right;bottom
+ExclusiveZone=48
+Keyboard=none
+Namespace=lushell-panel

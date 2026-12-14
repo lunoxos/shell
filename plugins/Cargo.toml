@@ -1,0 +1,13 @@
+[workspace]
+resolver = "3"
+members = ["api", "clock", "workspaces", "taskbar", "app-menu", "wallpaper", "switcher"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+
+[workspace.dependencies]
+lunox-plugin = { path = "api" }
+gio = "0.21"
+wayland-client = "0.31"
+wayland-protocols = { version = "0.32", features = ["client", "staging"] }

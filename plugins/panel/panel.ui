@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface>
+  <object class="GtkWindow" id="panel">
+    <property name="title">Lushell Panel</property>
+    <property name="decorated">false</property>
+    <property name="default-width">640</property>
+    <property name="default-height">48</property>
+    <property name="child">
+      <object class="GtkBox">
+        <property name="orientation">horizontal</property>
+        <property name="spacing">8</property>
+        <property name="margin-top">4</property>
+        <property name="margin-bottom">4</property>
+        <child>
+          <object class="GtkBox" id="left">
+            <property name="orientation">horizontal</property>
+            <property name="spacing">8</property>
+          </object>
+        </child>
+        <child>
+          <object class="GtkBox" id="middle">
+            <property name="orientation">horizontal</property>
+            <property name="spacing">8</property>
+            <property name="hexpand">true</property>
+          </object>
+        </child>
+        <child>
+          <object class="GtkBox" id="right">
+            <property name="orientation">horizontal</property>
+            <property name="spacing">8</property>
+          </object>
+        </child>
+      </object>
+    </property>
+  </object>
+</interface>

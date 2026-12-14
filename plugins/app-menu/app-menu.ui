@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface>
+  <object class="GtkMenuButton" id="root">
+    <property name="label">Menu</property>
+    <property name="direction">up</property>
+    <property name="popover">popover</property>
+  </object>
+  <object class="GtkPopover" id="popover">
+    <property name="has-arrow">false</property>
+    <property name="child">
+      <object class="GtkBox">
+        <property name="orientation">vertical</property>
+        <property name="spacing">6</property>
+        <property name="margin-top">6</property>
+        <property name="margin-bottom">6</property>
+        <property name="margin-start">6</property>
+        <property name="margin-end">6</property>
+        <child>
+          <object class="GtkSearchEntry" id="search">
+            <property name="placeholder-text">Search applications</property>
+          </object>
+        </child>
+        <child>
+          <object class="GtkScrolledWindow">
+            <property name="hscrollbar-policy">never</property>
+            <property name="min-content-width">340</property>
+            <property name="min-content-height">420</property>
+            <property name="child">
+              <object class="GtkBox" id="list">
+                <property name="orientation">vertical</property>
+                <child>
+                  <object class="GtkButton" id="app">
+                    <property name="visible">false</property>
+                    <property name="has-frame">false</property>
+                    <property name="child">
+                      <object class="GtkBox">
+                        <property name="orientation">horizontal</property>
+                        <property name="spacing">8</property>
+                        <child>
+                          <object class="GtkImage" id="icon">
+                            <property name="pixel-size">24</property>
+                            <property name="icon-name">application-x-executable</property>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkLabel" id="name">
+                            <property name="xalign">0</property>
+                          </object>
+                        </child>
+                      </object>
+                    </property>
+                  </object>
+                </child>
+              </object>
+            </property>
+          </object>
+        </child>
+      </object>
+    </property>
+  </object>
+</interface>

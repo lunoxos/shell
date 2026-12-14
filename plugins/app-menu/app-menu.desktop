@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=App menu
+Comment=A searchable list of installed apps
+Icon=view-app-grid
+Exec=@LIBEXECDIR@/lunox-app-menu
+X-Lunox-Plugin=true
+X-Lunox-Ui=app-menu.ui
+X-Lunox-Slot=panel:left
+X-Lunox-Order=10

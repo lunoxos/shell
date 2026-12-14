@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Clock
+Comment=Shows the date and time
+Icon=preferences-system-time
+Exec=@LIBEXECDIR@/lunox-clock
+X-Lunox-Plugin=true
+X-Lunox-Ui=clock.ui
+X-Lunox-Slot=panel:right
+X-Lunox-Order=10

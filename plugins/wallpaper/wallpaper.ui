@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface>
+  <object class="GtkWindow" id="wallpaper">
+    <property name="title">Lushell Wallpaper</property>
+    <property name="decorated">false</property>
+    <property name="child">
+      <object class="GtkOverlay">
+        <property name="child">
+          <object class="GtkPicture" id="picture">
+            <property name="can-shrink">true</property>
+            <property name="hexpand">true</property>
+            <property name="vexpand">true</property>
+          </object>
+        </property>
+        <child type="overlay">
+          <object class="GtkBox" id="desktop">
+            <property name="orientation">vertical</property>
+          </object>
+        </child>
+      </object>
+    </property>
+  </object>
+</interface>

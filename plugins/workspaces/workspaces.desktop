@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Workspaces
+Comment=Shows the workspaces and switches between them
+Icon=view-grid
+Exec=@LIBEXECDIR@/lunox-workspaces
+X-Lunox-Plugin=true
+X-Lunox-Ui=workspaces.ui
+X-Lunox-Slot=panel:left
+X-Lunox-Order=20

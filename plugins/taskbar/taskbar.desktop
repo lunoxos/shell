@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Taskbar
+Comment=One button per open window
+Icon=view-list
+Exec=@LIBEXECDIR@/lunox-taskbar
+X-Lunox-Plugin=true
+X-Lunox-Ui=taskbar.ui
+X-Lunox-Slot=panel:middle
+X-Lunox-Order=10
+X-Lunox-Services=windows;

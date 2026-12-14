@@ -1,0 +1,10 @@
+[package]
+name = "lunox-workspaces"
+version.workspace = true
+edition.workspace = true
+autotests = false
+
+[dependencies]
+lunox-plugin.workspace = true
+wayland-client.workspace = true
+wayland-protocols.workspace = true

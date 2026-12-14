@@ -1,0 +1,9 @@
+[package]
+name = "lunox-wallpaper"
+version.workspace = true
+edition.workspace = true
+autotests = false
+
+[dependencies]
+lunox-plugin.workspace = true
+gio.workspace = true

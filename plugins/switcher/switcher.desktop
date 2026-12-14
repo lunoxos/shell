@@ -1,0 +1,23 @@
+[Desktop Entry]
+Type=Application
+Name=Window switcher
+Comment=The Alt+Tab window list and the volume and brightness popup
+Icon=preferences-system-windows
+Exec=@LIBEXECDIR@/lunox-switcher
+X-Lunox-Plugin=true
+X-Lunox-Ui=switcher.ui
+X-Lunox-Css=style.css
+
+[X-Lunox Window switcher]
+Layer=overlay
+Keyboard=none
+Show=false
+Namespace=lushell-switcher
+
+[X-Lunox Window osd]
+Layer=overlay
+Anchor=bottom
+MarginBottom=96
+Keyboard=none
+Show=false
+Namespace=lushell-osd
