@@ -1,5 +1,5 @@
 use gtk4::{
-    Builder, BuilderRustScope, Buildable, Widget, gdk, gio,
+    Builder, BuilderRustScope, Buildable, Widget, gdk, gdk_pixbuf, gio,
     glib::{
         self, EnumClass, EnumValue, ParamFlags, Type, Value, gobject_ffi,
         subclass::signal::SignalId, translate::ToGlibPtr,
@@ -80,10 +80,11 @@ pub fn value_from_text(value_type: Type, text: &str) -> Result<Value, String> {
         if text.is_empty() {
             None::<gdk::Paintable>.to_value()
         } else {
-            gdk::Texture::from_filename(text)
-                .map_err(|error| format!("{text}: {error}"))?
-                .upcast::<gdk::Paintable>()
-                .to_value()
+            let texture = match gdk_pixbuf::Pixbuf::from_file(text) {
+                Ok(pixbuf) => gdk::Texture::for_pixbuf(&pixbuf.apply_embedded_orientation().unwrap_or(pixbuf)),
+                Err(_) => gdk::Texture::from_filename(text).map_err(|error| format!("{text}: {error}"))?,
+            };
+            texture.upcast::<gdk::Paintable>().to_value()
         }
     } else if value_type == gio::File::static_type() {
         if text.is_empty() {

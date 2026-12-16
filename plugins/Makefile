@@ -8,7 +8,7 @@ CARGO ?= cargo
 
 BINARY_PLUGINS = clock workspaces taskbar app-menu wallpaper switcher
 PLUGINS = panel $(BINARY_PLUGINS)
-SCHEMA_FILES = wallpaper/data/org.lunox.lushell.gschema.xml
+OLD_SCHEMA_FILES = org.lunox.lushell.gschema.xml
 
 all: build
 
@@ -45,14 +45,11 @@ install:
 			glib-compile-schemas --strict '$(DESTDIR)$(PLUGINDIR)/'"$$plugin"; \
 		fi; \
 	done
-	install -d '$(DESTDIR)$(SCHEMA_DIR)'
-	install -m644 $(SCHEMA_FILES) '$(DESTDIR)$(SCHEMA_DIR)/'
-	@if [ -z '$(DESTDIR)' ]; then glib-compile-schemas '$(SCHEMA_DIR)'; fi
+	for schema in $(OLD_SCHEMA_FILES); do rm -f '$(DESTDIR)$(SCHEMA_DIR)/'"$$schema"; done
+	@if [ -z '$(DESTDIR)' ] && [ -d '$(SCHEMA_DIR)' ]; then glib-compile-schemas '$(SCHEMA_DIR)'; fi
 
 uninstall:
 	for plugin in $(BINARY_PLUGINS); do rm -f '$(DESTDIR)$(LIBEXECDIR)/'"lunox-$$plugin"; done
 	for plugin in $(PLUGINS); do rm -rf '$(DESTDIR)$(PLUGINDIR)/'"$$plugin"; done
-	for schema in $(notdir $(SCHEMA_FILES)); do rm -f '$(DESTDIR)$(SCHEMA_DIR)/'"$$schema"; done
-	@if [ -z '$(DESTDIR)' ]; then glib-compile-schemas '$(SCHEMA_DIR)'; fi
 
 .PHONY: all build test install uninstall
