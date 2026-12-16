@@ -7,6 +7,7 @@ Exec=@LIBEXECDIR@/lunox-switcher
 X-Lunox-Plugin=true
 X-Lunox-Ui=switcher.ui
 X-Lunox-Css=style.css
+X-Lunox-Permissions=switcher;
 
 [X-Lunox Window switcher]
 Layer=overlay

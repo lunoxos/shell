@@ -51,6 +51,47 @@ pub struct WindowSpec {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Permission {
+    Wayland(String),
+    Network,
+    Switcher,
+    Read(PathBuf),
+}
+
+impl Permission {
+    pub fn describe(&self) -> String {
+        match self {
+            Permission::Wayland(grant) => format!("talk to the compositor ({grant})"),
+            Permission::Network => "use the network".to_string(),
+            Permission::Switcher => "drive the Alt+Tab window switcher".to_string(),
+            Permission::Read(path) => format!("read {}", path.display()),
+        }
+    }
+}
+
+pub fn parse_permission(text: &str, home: &Path) -> Result<Permission, String> {
+    let permission = match text.split_once(':') {
+        None if text == "network" => Permission::Network,
+        None if text == "switcher" => Permission::Switcher,
+        Some(("wayland", grant)) if !grant.is_empty() && grant.chars().all(|c| c.is_ascii_lowercase() || c == '-') => {
+            Permission::Wayland(grant.to_string())
+        }
+        Some(("read", path)) => {
+            let path = match path.strip_prefix("~/") {
+                Some(rest) => home.join(rest),
+                None => PathBuf::from(path),
+            };
+            if !path.is_absolute() || path.components().any(|part| part == std::path::Component::ParentDir) {
+                return Err(format!("read:{} is not an absolute path", path.display()));
+            }
+            Permission::Read(path)
+        }
+        _ => return Err(format!("unknown permission {text}")),
+    };
+    Ok(permission)
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Slot {
     pub plugin: String,
     pub widget: String,
@@ -69,6 +110,8 @@ pub struct Descriptor {
     pub slot: Option<Slot>,
     pub order: i32,
     pub services: Vec<String>,
+    pub permissions: Vec<Permission>,
+    pub settings: String,
     pub windows: Vec<WindowSpec>,
 }
 
@@ -135,6 +178,9 @@ pub fn parse(id: &str, dir: &Path, text: &str) -> Result<Parsed, String> {
     if !file.has_group(ENTRY) {
         return Err(format!("no [{ENTRY}] group"));
     }
+    if id.starts_with('.') || !id.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.')) {
+        return Err(format!("{id:?} is not a valid plugin id"));
+    }
     if file.boolean(ENTRY, "Hidden").unwrap_or(false) {
         return Ok(Parsed::Hidden);
     }
@@ -183,6 +229,11 @@ pub fn parse(id: &str, dir: &Path, text: &str) -> Result<Parsed, String> {
     if slot.is_some() && !windows.is_empty() {
         return Err("a plugin goes into a slot or has its own windows, not both".into());
     }
+    let home = glib::home_dir();
+    let permissions = file
+        .string_list(ENTRY, "X-Lunox-Permissions")
+        .map(|list| list.iter().map(|text| parse_permission(text.as_str(), &home)).collect::<Result<Vec<_>, _>>())
+        .unwrap_or_else(|_| Ok(Vec::new()))?;
     let ui = string("X-Lunox-Ui").map(|path| dir.join(path));
     if ui.is_none() && (slot.is_some() || !windows.is_empty()) {
         return Err("X-Lunox-Ui is missing".into());
@@ -206,6 +257,8 @@ pub fn parse(id: &str, dir: &Path, text: &str) -> Result<Parsed, String> {
             .string_list(ENTRY, "X-Lunox-Services")
             .map(|list| list.iter().map(|service| service.to_string()).collect())
             .unwrap_or_default(),
+        permissions,
+        settings: string("X-Lunox-Settings").unwrap_or_else(|| format!("org.lunox.plugins.{id}")),
         windows,
     }))
 }

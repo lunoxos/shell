@@ -256,7 +256,6 @@ dependencies = [
 name = "lunox-plugin"
 version = "0.1.0"
 dependencies = [
- "gio",
  "glib",
 ]
 
@@ -278,7 +277,6 @@ dependencies = [
 name = "lunox-wallpaper"
 version = "0.1.0"
 dependencies = [
- "gio",
  "lunox-plugin",
 ]
 

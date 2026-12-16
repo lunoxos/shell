@@ -11,6 +11,7 @@ pub enum Command {
     WindowMinimize { window: u32 },
     WindowRestore { window: u32 },
     WindowButton { window: u32, target: String },
+    Launch { app: String },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -29,6 +30,7 @@ pub enum Event {
     Signal { target: String, signal: String, value: Option<String> },
     Window(WindowInfo),
     WindowClosed { window: u32 },
+    Setting { key: String, value: String },
 }
 
 pub fn escape(field: &str) -> String {
@@ -99,6 +101,7 @@ impl Command {
             Command::WindowButton { window, target } => {
                 encode_line(&["window-button", &window.to_string(), target])
             }
+            Command::Launch { app } => encode_line(&["launch", app]),
         }
     }
 
@@ -119,6 +122,7 @@ impl Command {
             ("window-minimize", 2) => Command::WindowMinimize { window: number(1)? },
             ("window-restore", 2) => Command::WindowRestore { window: number(1)? },
             ("window-button", 3) => Command::WindowButton { window: number(1)?, target: field(2)? },
+            ("launch", 2) => Command::Launch { app: field(1)? },
             _ => return None,
         };
         Some(command)
@@ -141,6 +145,7 @@ impl Event {
                 flag(window.activated),
             ]),
             Event::WindowClosed { window } => encode_line(&["window-closed", &window.to_string()]),
+            Event::Setting { key, value } => encode_line(&["setting", key, value]),
         }
     }
 
@@ -161,6 +166,7 @@ impl Event {
                 activated: fields[5] == "1",
             }),
             ("window-closed", 2) => Event::WindowClosed { window: number(1)? },
+            ("setting", 3) => Event::Setting { key: field(1)?, value: field(2)? },
             _ => return None,
         };
         Some(event)

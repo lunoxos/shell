@@ -8,3 +8,5 @@ X-Lunox-Plugin=true
 X-Lunox-Ui=app-menu.ui
 X-Lunox-Slot=panel:left
 X-Lunox-Order=10
+X-Lunox-Services=apps;
+X-Lunox-Permissions=read:~/.local/share/applications;read:~/.local/share/flatpak/exports/share;read:/var/lib/flatpak/exports/share;

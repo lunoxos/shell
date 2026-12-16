@@ -1,4 +1,4 @@
-use super::{Descriptor, Edge, ExclusiveZone, Keyboard, Layer, Parsed, Slot, children_of, discover, parse};
+use super::{Descriptor, Edge, ExclusiveZone, Keyboard, Layer, Parsed, Permission, Slot, children_of, discover, parse, parse_permission};
 use std::path::{Path, PathBuf};
 
 fn plugin(id: &str, text: &str) -> Descriptor {
@@ -114,4 +114,26 @@ fn a_users_plugin_hides_the_system_one_with_the_same_id() {
     let ids: Vec<&str> = plugins.iter().map(|plugin| plugin.id.as_str()).collect();
     assert_eq!(ids, ["panel"]);
     assert_eq!(errors.len(), 1);
+}
+
+#[test]
+fn permissions_name_exactly_what_a_plugin_may_reach() {
+    let home = Path::new("/home/test");
+    assert_eq!(parse_permission("network", home), Ok(Permission::Network));
+    assert_eq!(parse_permission("switcher", home), Ok(Permission::Switcher));
+    assert_eq!(parse_permission("wayland:workspaces", home), Ok(Permission::Wayland("workspaces".into())));
+    assert_eq!(parse_permission("read:~/Pictures", home), Ok(Permission::Read("/home/test/Pictures".into())));
+    assert_eq!(parse_permission("read:/usr/share/backgrounds", home), Ok(Permission::Read("/usr/share/backgrounds".into())));
+    for refused in ["read:Pictures", "read:~/../.ssh", "wayland:", "wayland:Work,spaces", "root", "network:all"] {
+        assert!(parse_permission(refused, home).is_err(), "{refused} should be refused");
+    }
+}
+
+#[test]
+fn a_plugin_with_an_unknown_permission_is_refused_and_settings_default_to_its_id() {
+    let refused = parse("x", Path::new("/plugins/x"), "[Desktop Entry]\nX-Lunox-Plugin=true\nExec=x\nX-Lunox-Permissions=everything;\n");
+    assert!(refused.is_err());
+    let clock = plugin("clock", "[Desktop Entry]\nX-Lunox-Plugin=true\nExec=x\nX-Lunox-Permissions=network;\n");
+    assert_eq!(clock.permissions, [Permission::Network]);
+    assert_eq!(clock.settings, "org.lunox.plugins.clock");
 }

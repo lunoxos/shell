@@ -1,5 +1,8 @@
 pub mod catalog;
+pub mod contexts;
+pub mod approval;
 pub mod journal;
+pub mod sandbox;
 pub mod widgets;
 
 use crate::{
@@ -25,6 +28,8 @@ use std::{
 const MAX_LINE: usize = 1 << 20;
 const QUIET_BEFORE_RELOAD: Duration = Duration::from_secs(1);
 const WINDOWS_SERVICE: &str = "windows";
+const APPS_SERVICE: &str = "apps";
+const MAX_COPIES: usize = 2000;
 
 struct Instance {
     scope: String,
@@ -56,6 +61,8 @@ struct Plugin {
     generation: u64,
     needs_rebuild: bool,
     gone: bool,
+    wayland: Option<contexts::Socket>,
+    settings: Option<(gio::Settings, Vec<String>)>,
 }
 
 enum Delivery {
@@ -109,6 +116,8 @@ pub struct Host {
     monitors: Vec<(String, gdk::Monitor)>,
     watches: BTreeMap<PathBuf, gio::FileMonitor>,
     changes: Rc<Cell<u64>>,
+    contexts: Option<contexts::Contexts>,
+    asking: HashSet<String>,
 }
 
 pub fn start(app: &Application) {
@@ -125,6 +134,8 @@ pub fn start(app: &Application) {
         monitors: Vec::new(),
         watches: BTreeMap::new(),
         changes: Rc::default(),
+        contexts: None,
+        asking: HashSet::new(),
     }));
     *outbox.host.borrow_mut() = Rc::downgrade(&host);
 
@@ -251,6 +262,42 @@ fn make_process(host: &Rc<RefCell<Host>>, index: usize, descriptor: &Descriptor,
             }
         },
     )
+}
+
+fn plugin_settings(descriptor: &Descriptor) -> Option<(gio::Settings, Vec<String>)> {
+    let system = gio::SettingsSchemaSource::default();
+    let own = gio::SettingsSchemaSource::from_directory(&descriptor.dir, system.as_ref(), false).ok();
+    let schema = own.as_ref().or(system.as_ref())?.lookup(&descriptor.settings, true)?;
+    let keys = schema.list_keys().iter().map(|key| key.to_string()).collect();
+    Some((gio::Settings::new_full(&schema, None::<&gio::SettingsBackend>, None), keys))
+}
+
+fn sandboxed_argv(descriptor: &Descriptor, wayland_socket: Option<PathBuf>) -> Option<Vec<std::ffi::OsString>> {
+    let argv = descriptor.exec.clone()?;
+    if !sandbox::enabled() {
+        eprintln!("lushell: LUNOX_PLUGIN_SANDBOX=0, so the {} plugin runs without a sandbox", descriptor.id);
+        return Some(argv);
+    }
+    if !sandbox::found("bwrap") {
+        if approval::installed_by_system(&descriptor.dir) {
+            eprintln!("lushell: bwrap is not installed, so the {} plugin runs without a sandbox", descriptor.id);
+            return Some(argv);
+        }
+        eprintln!("lushell: not starting the {} plugin: bwrap is not installed to sandbox it", descriptor.id);
+        return None;
+    }
+    let data_dir = glib::user_data_dir().join("lunox").join("plugin-data").join(&descriptor.id);
+    if let Err(error) = std::fs::create_dir_all(&data_dir) {
+        eprintln!("lushell: not starting the {} plugin: {}: {error}", descriptor.id, data_dir.display());
+        return None;
+    }
+    let runtime_dir = glib::user_runtime_dir();
+    let switcher_socket = std::env::var_os("WAYLAND_DISPLAY")
+        .filter(|display| !display.is_empty())
+        .map(|display| runtime_dir.join(format!("{}.switcher.sock", display.to_string_lossy())));
+    let paths = sandbox::Paths { home: glib::home_dir(), runtime_dir, data_dir, wayland_socket, switcher_socket };
+    let wrapped = sandbox::bwrap(descriptor, &argv, &paths);
+    Some(if sandbox::found("systemd-run") { sandbox::with_limits(wrapped) } else { wrapped })
 }
 
 fn layer_shell_edge(edge: Edge) -> gtk4_layer_shell::Edge {
@@ -386,7 +433,19 @@ impl Host {
             eprintln!("lushell: skipping plugin {error}");
         }
         let mut wanted = Vec::new();
+        let mut asks = Vec::new();
         for descriptor in descriptors {
+            if !approval::installed_by_system(&descriptor.dir) {
+                let hash = approval::hash(&descriptor);
+                match approval::decision(&descriptor.id, &hash) {
+                    Some(true) => {}
+                    Some(false) => continue,
+                    None => {
+                        asks.push((descriptor, hash));
+                        continue;
+                    }
+                }
+            }
             let xml = match &descriptor.ui {
                 Some(path) => match std::fs::read_to_string(path) {
                     Ok(xml) => xml,
@@ -402,6 +461,22 @@ impl Host {
         }
 
         let mut this = host.borrow_mut();
+        for (descriptor, hash) in asks {
+            if !this.asking.insert(descriptor.id.clone()) {
+                continue;
+            }
+            eprintln!("lushell: asking whether to allow the {} plugin from {}", descriptor.id, descriptor.dir.display());
+            let weak = Rc::downgrade(host);
+            let id = descriptor.id.clone();
+            approval::ask(&this.app, &descriptor, move |allowed| {
+                approval::remember(&id, &hash, allowed);
+                if let Some(host) = weak.upgrade() {
+                    host.borrow_mut().asking.remove(&id);
+                    Host::reload(&host);
+                    watch_plugin_dirs(&host);
+                }
+            });
+        }
         let loaded: Vec<(String, Option<String>, bool)> = this
             .plugins
             .iter()
@@ -455,6 +530,41 @@ impl Host {
                 _ => None,
             };
             eprintln!("lushell: loading the {} plugin", descriptor.id);
+            let index = this.plugins.len();
+            let grants: Vec<String> = descriptor
+                .permissions
+                .iter()
+                .filter_map(|permission| match permission {
+                    catalog::Permission::Wayland(grant) => Some(grant.clone()),
+                    _ => None,
+                })
+                .collect();
+            let wayland = if grants.is_empty() || !sandbox::enabled() {
+                None
+            } else {
+                if this.contexts.is_none() {
+                    match contexts::Contexts::connect() {
+                        Ok(contexts) => this.contexts = Some(contexts),
+                        Err(error) => eprintln!("lushell: plugins cannot get their own Wayland connection: {error}"),
+                    }
+                }
+                let path = glib::user_runtime_dir().join("lunox-plugins").join(format!("{}.wayland", descriptor.id));
+                let app_id = format!("lunox.plugin.{}", descriptor.id);
+                this.contexts.as_mut().and_then(|contexts| {
+                    contexts
+                        .socket(&path, &app_id, &grants)
+                        .inspect_err(|error| eprintln!("lushell: no Wayland connection for the {} plugin: {error}", descriptor.id))
+                        .ok()
+                })
+            };
+            let settings = plugin_settings(&descriptor);
+            if let Some((settings, _)) = &settings {
+                let outbox = this.outbox.clone();
+                settings.connect_changed(None, move |settings, key| {
+                    let value = settings.value(key).print(false).to_string();
+                    outbox.push(Delivery::Plugin(index), Event::Setting { key: key.to_string(), value });
+                });
+            }
             this.plugins.push(Plugin {
                 descriptor,
                 xml,
@@ -469,8 +579,10 @@ impl Host {
                 generation: 0,
                 needs_rebuild: false,
                 gone: false,
+                wayland,
+                settings,
             });
-            fresh.push(this.plugins.len() - 1);
+            fresh.push(index);
         }
 
         if this.windows.is_none() && fresh.iter().any(|index| this.plugins[*index].descriptor.wants(WINDOWS_SERVICE)) {
@@ -491,9 +603,9 @@ impl Host {
 
         for index in fresh {
             let plugin = &this.plugins[index];
-            let Some(argv) = plugin.descriptor.exec.clone() else {
+            if plugin.descriptor.exec.is_none() {
                 continue;
-            };
+            }
             if plugin.descriptor.slot.is_some() && plugin.instances.is_empty() {
                 eprintln!(
                     "lushell: not starting the {} plugin: its slot {:?} does not exist",
@@ -501,6 +613,9 @@ impl Host {
                 );
                 continue;
             }
+            let Some(argv) = sandboxed_argv(&plugin.descriptor, plugin.wayland.as_ref().map(|socket| socket.path.clone())) else {
+                continue;
+            };
             let process = make_process(host, index, &plugin.descriptor, argv);
             this.plugins[index].process = Some(process.clone());
             glib::idle_add_local_once(move || process.start());
@@ -548,6 +663,8 @@ impl Host {
         }
         self.plugins[index].stdin = None;
         self.plugins[index].retired = true;
+        self.plugins[index].wayland = None;
+        self.plugins[index].settings = None;
         self.take_down(index);
         if let (Some(provider), Some(display)) = (self.plugins[index].css.take(), gdk::Display::default()) {
             gtk4::style_context_remove_provider_for_display(&display, &provider);
@@ -772,6 +889,18 @@ impl Host {
         for scope in scopes {
             this.deliver(index, &Event::ScopeAdded { scope });
         }
+        let settings: Vec<Event> = this.plugins[index]
+            .settings
+            .as_ref()
+            .map(|(settings, keys)| {
+                keys.iter()
+                    .map(|key| Event::Setting { key: key.clone(), value: settings.value(key).print(false).to_string() })
+                    .collect()
+            })
+            .unwrap_or_default();
+        for event in settings {
+            this.deliver(index, &event);
+        }
         if this.plugins[index].descriptor.wants(WINDOWS_SERVICE)
             && let Some(windows) = this.windows.clone()
         {
@@ -955,6 +1084,17 @@ impl Host {
                 let service = self.window_service(index)?;
                 service.borrow().restore(window);
             }
+            Command::Launch { app } => {
+                if !self.plugins[index].descriptor.wants(APPS_SERVICE) {
+                    return Err("X-Lunox-Services=apps is needed to start apps".into());
+                }
+                let info = gio::AppInfo::all()
+                    .into_iter()
+                    .find(|info| info.id().as_deref() == Some(app.as_str()))
+                    .ok_or_else(|| format!("there is no app {app}"))?;
+                info.launch(&[], Some(&crate::app_scope::launch_context()))
+                    .map_err(|error| format!("could not start {app}: {error}"))?;
+            }
             Command::WindowButton { window, target } => {
                 let service = self.window_service(index)?;
                 for widget in self.resolve_widgets(index, &Target::parse(&target))? {
@@ -1003,6 +1143,9 @@ impl Host {
         let instance = &mut plugin.instances[position];
         if instance.objects.contains_key(&key) {
             return Ok(());
+        }
+        if instance.copies.len() >= MAX_COPIES {
+            return Err(format!("{key} would be more than {MAX_COPIES} copies"));
         }
         let original = instance
             .objects

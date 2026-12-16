@@ -23,6 +23,7 @@ fn every_command_reads_back_as_itself() {
         Command::WindowMinimize { window: 7 },
         Command::WindowRestore { window: 7 },
         Command::WindowButton { window: 7, target: "window#7".into() },
+        Command::Launch { app: "org.gnome.Nautilus.desktop".into() },
     ];
     for command in commands {
         assert_eq!(Command::parse(&command.encode()), Some(command));
@@ -44,6 +45,7 @@ fn every_event_reads_back_as_itself() {
             activated: false,
         }),
         Event::WindowClosed { window: 4 },
+        Event::Setting { key: "monitor-wallpapers".into(), value: "{'DP-1': '/a b.png'}".into() },
     ];
     for event in events {
         assert_eq!(Event::parse(&event.encode()), Some(event));

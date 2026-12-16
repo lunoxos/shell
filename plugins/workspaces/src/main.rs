@@ -1,4 +1,4 @@
-use lunox_plugin::{Event, Shell, Target, copy_name, gio, gio::prelude::*, glib};
+use lunox_plugin::{Event, Shell, Target, copy_name, glib};
 use std::{
     cell::RefCell,
     error::Error,
@@ -42,7 +42,7 @@ struct Pager {
     buttons: Vec<ExtWorkspaceHandleV1>,
     shown: Vec<(String, bool)>,
     made: u32,
-    settings: Option<gio::Settings>,
+    hide_when_single: bool,
     visible: Option<bool>,
 }
 
@@ -76,9 +76,7 @@ fn connect() -> Result<Pager, Box<dyn Error>> {
         buttons: Vec::new(),
         shown: Vec::new(),
         made: 0,
-        settings: lunox_plugin::settings()
-            .inspect_err(|error| eprintln!("lunox-workspaces: {error}; buttons are always shown"))
-            .ok(),
+        hide_when_single: false,
         visible: None,
     })
 }
@@ -106,8 +104,7 @@ fn refresh(pager: &mut Pager) {
         .collect();
     pager.buttons = order.iter().map(|index| workspaces[*index].handle.clone()).collect();
     let shell = Shell;
-    let hide_when_single = pager.settings.as_ref().is_some_and(|settings| settings.boolean("hide-when-single"));
-    let visible = shows_buttons(hide_when_single, wanted.len());
+    let visible = shows_buttons(pager.hide_when_single, wanted.len());
     if pager.visible != Some(visible) {
         shell.set("root", "visible", visible);
         pager.visible = Some(visible);
@@ -158,11 +155,6 @@ fn main() {
         }
     };
     Shell.listen(TEMPLATE, "clicked");
-    let settings = pager.borrow().settings.clone();
-    if let Some(settings) = settings {
-        let changed = pager.clone();
-        settings.connect_changed(Some("hide-when-single"), move |_, _| refresh(&mut changed.borrow_mut()));
-    }
     refresh(&mut pager.borrow_mut());
 
     let fd = pager.borrow().connection.as_fd().as_raw_fd();
@@ -184,13 +176,19 @@ fn main() {
         glib::ControlFlow::Continue
     });
 
-    lunox_plugin::run(move |event| {
-        if let Event::Signal { target, signal, .. } = event
-            && signal == "clicked"
-            && let Some(number) = Target::parse(&target).copy_number()
-        {
-            activate(&pager.borrow(), number);
+    lunox_plugin::run(move |event| match event {
+        Event::Signal { target, signal, .. } if signal == "clicked" => {
+            if let Some(number) = Target::parse(&target).copy_number() {
+                activate(&pager.borrow(), number);
+            }
         }
+        Event::Setting { key, value } if key == "hide-when-single" => {
+            let hide = lunox_plugin::variant(&value).and_then(|value| value.get::<bool>()).unwrap_or(false);
+            let mut pager = pager.borrow_mut();
+            pager.hide_when_single = hide;
+            refresh(&mut pager);
+        }
+        _ => {}
     });
 }
 

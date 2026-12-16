@@ -1,5 +1,5 @@
-use lunox_plugin::{Shell, gio::prelude::*, glib};
-use std::cell::RefCell;
+use lunox_plugin::{Event, Shell, glib};
+use std::{cell::RefCell, rc::Rc};
 
 const DEFAULT_FORMAT: &str = "%a %d %b  %H:%M";
 
@@ -9,25 +9,33 @@ fn now(format: &str) -> Option<String> {
 }
 
 fn main() {
-    let settings = lunox_plugin::settings()
-        .inspect_err(|error| eprintln!("lunox-clock: {error}; using the default format"))
-        .ok();
-    let shown = RefCell::new(String::new());
-    let tick = move || {
-        let format = settings
-            .as_ref()
-            .map_or_else(|| DEFAULT_FORMAT.to_string(), |settings| settings.string("format").to_string());
-        if let Some(text) = now(&format)
-            && *shown.borrow() != text
-        {
-            Shell.set("root", "label", &text);
-            *shown.borrow_mut() = text;
+    let format = Rc::new(RefCell::new(DEFAULT_FORMAT.to_string()));
+    let shown = Rc::new(RefCell::new(String::new()));
+    let tick = {
+        let format = format.clone();
+        move || {
+            if let Some(text) = now(&format.borrow())
+                && *shown.borrow() != text
+            {
+                Shell.set("root", "label", &text);
+                *shown.borrow_mut() = text;
+            }
         }
     };
+    let tick = Rc::new(tick);
     tick();
+    let ticking = tick.clone();
     glib::timeout_add_seconds_local(1, move || {
-        tick();
+        ticking();
         glib::ControlFlow::Continue
     });
-    lunox_plugin::run(|_| {});
+    lunox_plugin::run(move |event| {
+        if let Event::Setting { key, value } = event
+            && key == "format"
+            && let Some(text) = lunox_plugin::variant(&value).and_then(|value| value.str().map(str::to_string))
+        {
+            *format.borrow_mut() = text;
+            tick();
+        }
+    });
 }

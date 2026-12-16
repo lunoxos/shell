@@ -1,5 +1,3 @@
-mod app_scope;
-
 use gio::prelude::*;
 use lunox_plugin::{Event, Shell, Target, copy_name};
 use std::cell::RefCell;
@@ -71,8 +69,9 @@ fn filter(menu: &mut Menu, shell: Shell) {
 }
 
 fn launch(app: &gio::AppInfo, shell: Shell) {
-    if let Err(error) = app.launch(&[], Some(&app_scope::launch_context())) {
-        eprintln!("lunox-app-menu: failed to launch {}: {error}", app.name());
+    match app.id() {
+        Some(id) => shell.launch(&id),
+        None => eprintln!("lunox-app-menu: {} has no desktop file id to start it by", app.name()),
     }
     shell.set("popover", "visible", false);
 }

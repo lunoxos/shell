@@ -81,5 +81,5 @@ fn move_into_scope(app_id: &str, pid: i32) {
 }
 
 #[cfg(test)]
-#[path = "../tests/app_scope.rs"]
+#[path = "../tests/unit/app_scope.rs"]
 mod tests;

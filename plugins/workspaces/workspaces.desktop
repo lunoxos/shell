@@ -8,3 +8,4 @@ X-Lunox-Plugin=true
 X-Lunox-Ui=workspaces.ui
 X-Lunox-Slot=panel:left
 X-Lunox-Order=20
+X-Lunox-Permissions=wayland:workspaces;

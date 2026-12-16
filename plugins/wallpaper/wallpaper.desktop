@@ -6,6 +6,7 @@ Icon=preferences-desktop-wallpaper
 Exec=@LIBEXECDIR@/lunox-wallpaper
 X-Lunox-Plugin=true
 X-Lunox-Ui=wallpaper.ui
+X-Lunox-Settings=org.lunox.lushell
 
 [X-Lunox Window wallpaper]
 Layer=background
