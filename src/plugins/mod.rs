@@ -229,12 +229,17 @@ fn watch_plugin_dirs(host: &Rc<RefCell<Host>>) {
     }
 }
 
-fn make_process(host: &Rc<RefCell<Host>>, index: usize, name: String, argv: Vec<std::ffi::OsString>) -> Rc<Isolated> {
+fn make_process(host: &Rc<RefCell<Host>>, index: usize, descriptor: &Descriptor, argv: Vec<std::ffi::OsString>) -> Rc<Isolated> {
     let on_start = Rc::downgrade(host);
     let on_exit = Rc::downgrade(host);
+    let env = vec![
+        ("LUNOX_PLUGIN_ID".to_string(), descriptor.id.clone().into()),
+        ("LUNOX_PLUGIN_DIR".to_string(), descriptor.dir.clone().into_os_string()),
+    ];
     Isolated::new(
-        name,
+        descriptor.id.clone(),
         argv,
+        env,
         move |stdin, stdout| {
             if let Some(host) = on_start.upgrade() {
                 Host::started(&host, index, stdin, stdout);
@@ -496,7 +501,7 @@ impl Host {
                 );
                 continue;
             }
-            let process = make_process(host, index, plugin.descriptor.id.clone(), argv);
+            let process = make_process(host, index, &plugin.descriptor, argv);
             this.plugins[index].process = Some(process.clone());
             glib::idle_add_local_once(move || process.start());
         }

@@ -1,5 +1,6 @@
 pub mod protocol;
 
+pub use gio;
 pub use glib;
 pub use protocol::{Command, Event, Target, WindowInfo, copy_name, scoped};
 
@@ -90,6 +91,24 @@ impl Shell {
     pub fn window_button(&self, window: u32, target: &str) {
         self.send(Command::WindowButton { window, target: target.to_string() });
     }
+}
+
+pub fn schema_id(plugin: &str) -> String {
+    format!("org.lunox.plugins.{plugin}")
+}
+
+pub fn settings() -> Result<gio::Settings, String> {
+    let plugin = std::env::var("LUNOX_PLUGIN_ID").map_err(|_| "LUNOX_PLUGIN_ID is not set".to_string())?;
+    let id = schema_id(&plugin);
+    let system = gio::SettingsSchemaSource::default();
+    let own = std::env::var_os("LUNOX_PLUGIN_DIR")
+        .and_then(|dir| gio::SettingsSchemaSource::from_directory(dir, system.as_ref(), false).ok());
+    let schema = own
+        .as_ref()
+        .or(system.as_ref())
+        .and_then(|source| source.lookup(&id, true))
+        .ok_or_else(|| format!("the GSettings schema {id} is not installed"))?;
+    Ok(gio::Settings::new_full(&schema, None::<&gio::SettingsBackend>, None))
 }
 
 pub fn window_title(title: &str, app_id: &str) -> String {

@@ -14,6 +14,11 @@ all: build
 
 build:
 	$(CARGO) build --release
+	@for plugin in $(PLUGINS); do \
+		if ls "$$plugin"/*.gschema.xml >/dev/null 2>&1; then \
+			glib-compile-schemas --strict --dry-run "$$plugin" || exit 1; \
+		fi; \
+	done
 
 test:
 	$(CARGO) test
@@ -33,9 +38,12 @@ install:
 		install -d '$(DESTDIR)$(PLUGINDIR)/'"$$plugin"; \
 		sed -e 's|@LIBEXECDIR@|$(LIBEXECDIR)|g' "$$plugin/$$plugin.desktop" > '$(DESTDIR)$(PLUGINDIR)/'"$$plugin/$$plugin.desktop"; \
 		chmod 644 '$(DESTDIR)$(PLUGINDIR)/'"$$plugin/$$plugin.desktop"; \
-		for file in "$$plugin"/*.ui "$$plugin"/*.css; do \
+		for file in "$$plugin"/*.ui "$$plugin"/*.css "$$plugin"/*.gschema.xml; do \
 			if [ -f "$$file" ]; then install -m644 "$$file" '$(DESTDIR)$(PLUGINDIR)/'"$$plugin/"; fi; \
 		done; \
+		if ls "$$plugin"/*.gschema.xml >/dev/null 2>&1; then \
+			glib-compile-schemas --strict '$(DESTDIR)$(PLUGINDIR)/'"$$plugin"; \
+		fi; \
 	done
 	install -d '$(DESTDIR)$(SCHEMA_DIR)'
 	install -m644 $(SCHEMA_FILES) '$(DESTDIR)$(SCHEMA_DIR)/'

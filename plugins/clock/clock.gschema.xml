@@ -1,0 +1,9 @@
+<schemalist>
+  <schema id="org.lunox.plugins.clock" path="/org/lunox/plugins/clock/">
+    <key name="format" type="s">
+      <default>'%a %d %b  %H:%M'</default>
+      <summary>Clock format</summary>
+      <description>How the date and time are written, in GLib's g_date_time_format() syntax, for example '%H:%M' or '%a %d %b  %I:%M %p'.</description>
+    </key>
+  </schema>
+</schemalist>

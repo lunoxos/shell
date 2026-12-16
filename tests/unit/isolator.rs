@@ -23,26 +23,26 @@ fn a_plugin_that_ran_for_a_minute_restarts_after_one_second_again() {
 
 #[test]
 fn a_plugin_runs_in_its_own_process_and_reports_how_it_ended() {
-    let mut quits = spawn(&shell("exit 0")).expect("sh should start");
+    let mut quits = spawn(&shell("exit 0"), &[]).expect("sh should start");
     assert_ne!(quits.id(), std::process::id());
     assert!(quits.wait().unwrap().success());
-    let mut crashes = spawn(&shell("kill -SEGV $$")).expect("sh should start");
+    let mut crashes = spawn(&shell("kill -SEGV $$"), &[]).expect("sh should start");
     assert!(!crashes.wait().unwrap().success());
 }
 
 #[test]
-fn the_shell_talks_to_a_plugin_over_its_stdin_and_stdout() {
-    let mut child = spawn(&shell("read line; echo \"got $line\"")).expect("sh should start");
+fn the_shell_talks_to_a_plugin_over_its_stdin_and_stdout_and_tells_it_who_it_is() {
+    let mut child = spawn(&shell("read line; echo \"got $line $LUNOX_PLUGIN_ID\""), &[("LUNOX_PLUGIN_ID".to_string(), "clock".into())]).expect("sh should start");
     let mut stdin = child.stdin.take().unwrap();
     stdin.write_all(b"hello\n").unwrap();
     drop(stdin);
     let mut answer = String::new();
     child.stdout.take().unwrap().read_to_string(&mut answer).unwrap();
-    assert_eq!(answer, "got hello\n");
+    assert_eq!(answer, "got hello clock\n");
     assert!(child.wait().unwrap().success());
 }
 
 #[test]
 fn a_plugin_without_a_command_is_not_started() {
-    assert!(spawn(&[]).is_err());
+    assert!(spawn(&[], &[]).is_err());
 }

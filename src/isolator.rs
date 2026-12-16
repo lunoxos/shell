@@ -41,6 +41,7 @@ type OnExit = Box<dyn Fn(Ending)>;
 pub struct Isolated {
     name: String,
     argv: Vec<OsString>,
+    env: Vec<(String, OsString)>,
     failures: Cell<u32>,
     pid: Cell<Option<c_int>>,
     stopped: Cell<bool>,
@@ -60,12 +61,14 @@ impl Isolated {
     pub fn new(
         name: impl Into<String>,
         argv: Vec<OsString>,
+        env: Vec<(String, OsString)>,
         on_start: impl Fn(ChildStdin, ChildStdout) + 'static,
         on_exit: impl Fn(Ending) + 'static,
     ) -> Rc<Self> {
         Rc::new(Self {
             name: name.into(),
             argv,
+            env,
             failures: Cell::new(0),
             pid: Cell::new(None),
             stopped: Cell::new(false),
@@ -78,7 +81,7 @@ impl Isolated {
         if self.stopped.get() || self.pid.get().is_some() {
             return;
         }
-        let mut child = match spawn(&self.argv) {
+        let mut child = match spawn(&self.argv, &self.env) {
             Ok(child) => child,
             Err(error) => {
                 eprintln!("lushell: could not start the {} plugin: {error}", self.name);
@@ -139,13 +142,13 @@ impl Isolated {
     }
 }
 
-pub fn spawn(argv: &[OsString]) -> io::Result<Child> {
+pub fn spawn(argv: &[OsString], env: &[(String, OsString)]) -> io::Result<Child> {
     let (program, args) = argv
         .split_first()
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "the plugin has no command"))?;
     let parent = std::process::id() as c_int;
     let mut command = Command::new(program);
-    command.args(args).stdin(Stdio::piped()).stdout(Stdio::piped());
+    command.args(args).envs(env.iter().map(|(key, value)| (key, value))).stdin(Stdio::piped()).stdout(Stdio::piped());
     unsafe {
         command.pre_exec(move || die_with_parent(parent));
     }

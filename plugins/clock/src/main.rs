@@ -1,17 +1,23 @@
-use lunox_plugin::{Shell, glib};
+use lunox_plugin::{Shell, gio::prelude::*, glib};
 use std::cell::RefCell;
 
-const CLOCK_FORMAT: &str = "%a %d %b  %H:%M";
+const DEFAULT_FORMAT: &str = "%a %d %b  %H:%M";
 
-fn now() -> Option<String> {
+fn now(format: &str) -> Option<String> {
     let now = glib::DateTime::now_local().ok()?;
-    now.format(CLOCK_FORMAT).ok().map(|text| text.to_string())
+    now.format(format).ok().map(|text| text.to_string())
 }
 
 fn main() {
+    let settings = lunox_plugin::settings()
+        .inspect_err(|error| eprintln!("lunox-clock: {error}; using the default format"))
+        .ok();
     let shown = RefCell::new(String::new());
     let tick = move || {
-        if let Some(text) = now()
+        let format = settings
+            .as_ref()
+            .map_or_else(|| DEFAULT_FORMAT.to_string(), |settings| settings.string("format").to_string());
+        if let Some(text) = now(&format)
             && *shown.borrow() != text
         {
             Shell.set("root", "label", &text);

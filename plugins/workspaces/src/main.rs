@@ -1,4 +1,4 @@
-use lunox_plugin::{Event, Shell, Target, copy_name, glib};
+use lunox_plugin::{Event, Shell, Target, copy_name, gio, gio::prelude::*, glib};
 use std::{
     cell::RefCell,
     error::Error,
@@ -42,6 +42,12 @@ struct Pager {
     buttons: Vec<ExtWorkspaceHandleV1>,
     shown: Vec<(String, bool)>,
     made: u32,
+    settings: Option<gio::Settings>,
+    visible: Option<bool>,
+}
+
+pub fn shows_buttons(hide_when_single: bool, workspaces: usize) -> bool {
+    !(hide_when_single && workspaces <= 1)
 }
 
 pub fn order(coordinates: &[Vec<u32>]) -> Vec<usize> {
@@ -70,6 +76,10 @@ fn connect() -> Result<Pager, Box<dyn Error>> {
         buttons: Vec::new(),
         shown: Vec::new(),
         made: 0,
+        settings: lunox_plugin::settings()
+            .inspect_err(|error| eprintln!("lunox-workspaces: {error}; buttons are always shown"))
+            .ok(),
+        visible: None,
     })
 }
 
@@ -95,11 +105,17 @@ fn refresh(pager: &mut Pager) {
         .map(|index| (workspaces[*index].name.clone(), workspaces[*index].active))
         .collect();
     pager.buttons = order.iter().map(|index| workspaces[*index].handle.clone()).collect();
+    let shell = Shell;
+    let hide_when_single = pager.settings.as_ref().is_some_and(|settings| settings.boolean("hide-when-single"));
+    let visible = shows_buttons(hide_when_single, wanted.len());
+    if pager.visible != Some(visible) {
+        shell.set("root", "visible", visible);
+        pager.visible = Some(visible);
+    }
     if wanted == pager.shown {
         return;
     }
 
-    let shell = Shell;
     for (position, (name, active)) in wanted.iter().enumerate() {
         let number = position as u32 + 1;
         let button = copy_name(TEMPLATE, number);
@@ -142,6 +158,11 @@ fn main() {
         }
     };
     Shell.listen(TEMPLATE, "clicked");
+    let settings = pager.borrow().settings.clone();
+    if let Some(settings) = settings {
+        let changed = pager.clone();
+        settings.connect_changed(Some("hide-when-single"), move |_, _| refresh(&mut changed.borrow_mut()));
+    }
     refresh(&mut pager.borrow_mut());
 
     let fd = pager.borrow().connection.as_fd().as_raw_fd();
