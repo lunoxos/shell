@@ -74,7 +74,7 @@ fn settings_sent_by_the_shell_pick_the_image_for_each_monitor() {
     assert!(settings.apply("wallpaper-mode", &parse("'centered'")));
     assert!(settings.apply("monitor-wallpapers", &parse("{'DP-2': '/tmp/external.png'}")));
     assert!(settings.apply("monitor-wallpaper-modes", &parse("{'DP-2': 'stretched'}")));
-    assert!(!settings.apply("scroll-fade", &parse("true")));
+    assert!(!settings.apply("unknown-key", &parse("true")));
     assert_eq!(settings.for_monitor("DP-2", None), ("/tmp/external.png".to_string(), WallpaperMode::Stretched));
     assert_eq!(settings.for_monitor("eDP-1", None), ("/tmp/global.jpg".to_string(), WallpaperMode::Centered));
     assert_eq!(settings.for_monitor("eDP-1", Some("/tmp/slide.png")).0, "/tmp/slide.png");

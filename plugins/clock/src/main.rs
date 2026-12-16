@@ -1,7 +1,41 @@
 use lunox_plugin::{Event, Shell, glib};
 use std::{cell::RefCell, rc::Rc};
 
-const DEFAULT_FORMAT: &str = "%a %d %b  %H:%M";
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Format {
+    pub custom: String,
+    pub use_24h: bool,
+    pub show_date: bool,
+    pub show_seconds: bool,
+}
+
+impl Default for Format {
+    fn default() -> Self {
+        Self { custom: String::new(), use_24h: true, show_date: true, show_seconds: false }
+    }
+}
+
+impl Format {
+    pub fn apply(&mut self, key: &str, value: &glib::Variant) -> bool {
+        match key {
+            "format" => self.custom = value.str().unwrap_or_default().to_string(),
+            "use-24h" => self.use_24h = value.get().unwrap_or(true),
+            "show-date" => self.show_date = value.get().unwrap_or(true),
+            "show-seconds" => self.show_seconds = value.get().unwrap_or(false),
+            _ => return false,
+        }
+        true
+    }
+
+    pub fn pattern(&self) -> String {
+        if !self.custom.is_empty() {
+            return self.custom.clone();
+        }
+        let seconds = if self.show_seconds { ":%S" } else { "" };
+        let time = if self.use_24h { format!("%H:%M{seconds}") } else { format!("%I:%M{seconds} %p") };
+        if self.show_date { format!("%a %d %b  {time}") } else { time }
+    }
+}
 
 fn now(format: &str) -> Option<String> {
     let now = glib::DateTime::now_local().ok()?;
@@ -9,12 +43,12 @@ fn now(format: &str) -> Option<String> {
 }
 
 fn main() {
-    let format = Rc::new(RefCell::new(DEFAULT_FORMAT.to_string()));
+    let format = Rc::new(RefCell::new(Format::default()));
     let shown = Rc::new(RefCell::new(String::new()));
     let tick = {
         let format = format.clone();
         move || {
-            if let Some(text) = now(&format.borrow())
+            if let Some(text) = now(&format.borrow().pattern())
                 && *shown.borrow() != text
             {
                 Shell.set("root", "label", &text);
@@ -31,11 +65,16 @@ fn main() {
     });
     lunox_plugin::run(move |event| {
         if let Event::Setting { key, value } = event
-            && key == "format"
-            && let Some(text) = lunox_plugin::variant(&value).and_then(|value| value.str().map(str::to_string))
+            && let Some(value) = lunox_plugin::variant(&value)
         {
-            *format.borrow_mut() = text;
-            tick();
+            let changed = format.borrow_mut().apply(&key, &value);
+            if changed {
+                tick();
+            }
         }
     });
 }
+
+#[cfg(test)]
+#[path = "../tests/main.rs"]
+mod tests;

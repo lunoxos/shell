@@ -1,9 +1,30 @@
 <schemalist>
   <schema id="org.lunox.plugins.clock" path="/org/lunox/plugins/clock/">
     <key name="format" type="s">
-      <default>'%a %d %b  %H:%M'</default>
+      <default>''</default>
       <summary>Clock format</summary>
-      <description>How the date and time are written, in GLib's g_date_time_format() syntax, for example '%H:%M' or '%a %d %b  %I:%M %p'.</description>
+      <description>How the date and time are written, in GLib's g_date_time_format() syntax, for example '%H:%M' or '%a %d %b  %I:%M %p'. Empty builds it from use-24h, show-date and show-seconds.</description>
+    </key>
+    <key name="use-24h" type="b">
+      <default>true</default>
+      <summary>Use the 24-hour clock</summary>
+    </key>
+    <key name="show-date" type="b">
+      <default>true</default>
+      <summary>Show the date next to the time</summary>
+    </key>
+    <key name="show-seconds" type="b">
+      <default>false</default>
+      <summary>Show seconds</summary>
+    </key>
+    <key name="first-day-of-week" type="s">
+      <default>'locale'</default>
+      <choices>
+        <choice value="locale"/>
+        <choice value="sunday"/>
+        <choice value="monday"/>
+      </choices>
+      <summary>First day of the week in calendars</summary>
     </key>
   </schema>
 </schemalist>
