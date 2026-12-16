@@ -1,1 +1,0 @@
-cargo:rerun-if-changed=data/org.lunox.lushell.gschema.xml

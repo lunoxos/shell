@@ -1,1 +1,0 @@
-/mnt/lunox/shell/plugins/target/release/lunox-switcher: /mnt/lunox/shell/plugins/api/src/lib.rs /mnt/lunox/shell/plugins/api/src/protocol.rs /mnt/lunox/shell/plugins/switcher/src/main.rs /mnt/lunox/shell/plugins/switcher/src/osd.rs

@@ -1,1 +1,0 @@
-/mnt/lunox/shell/plugins/target/release/lunox-app-menu: /mnt/lunox/shell/plugins/api/src/lib.rs /mnt/lunox/shell/plugins/api/src/protocol.rs /mnt/lunox/shell/plugins/app-menu/src/app_scope.rs /mnt/lunox/shell/plugins/app-menu/src/main.rs
