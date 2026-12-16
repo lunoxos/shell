@@ -3,6 +3,7 @@ pub mod contexts;
 pub mod approval;
 pub mod journal;
 pub mod sandbox;
+pub mod tiled;
 pub mod widgets;
 
 use crate::{

@@ -6,3 +6,4 @@ autotests = false
 
 [dependencies]
 lunox-plugin.workspace = true
+gio.workspace = true

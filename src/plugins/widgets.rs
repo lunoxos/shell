@@ -48,6 +48,13 @@ fn named_objects(builder: &Builder, number: Option<u32>) -> Objects {
         .collect()
 }
 
+fn load_image(path: &str) -> Result<gdk::Texture, String> {
+    match gdk_pixbuf::Pixbuf::from_file(path) {
+        Ok(pixbuf) => Ok(gdk::Texture::for_pixbuf(&pixbuf.apply_embedded_orientation().unwrap_or(pixbuf))),
+        Err(_) => gdk::Texture::from_filename(path).map_err(|error| format!("{path}: {error}")),
+    }
+}
+
 pub fn value_from_text(value_type: Type, text: &str) -> Result<Value, String> {
     let parsed = |what: &str| format!("{text:?} is not {what}");
     let value = if value_type == Type::STRING {
@@ -79,12 +86,10 @@ pub fn value_from_text(value_type: Type, text: &str) -> Result<Value, String> {
     } else if value_type == gdk::Paintable::static_type() {
         if text.is_empty() {
             None::<gdk::Paintable>.to_value()
+        } else if let Some(path) = text.strip_prefix("tile:") {
+            super::tiled::Tiled::new(load_image(path)?).upcast::<gdk::Paintable>().to_value()
         } else {
-            let texture = match gdk_pixbuf::Pixbuf::from_file(text) {
-                Ok(pixbuf) => gdk::Texture::for_pixbuf(&pixbuf.apply_embedded_orientation().unwrap_or(pixbuf)),
-                Err(_) => gdk::Texture::from_filename(text).map_err(|error| format!("{text}: {error}"))?,
-            };
-            texture.upcast::<gdk::Paintable>().to_value()
+            load_image(text)?.upcast::<gdk::Paintable>().to_value()
         }
     } else if value_type == gio::File::static_type() {
         if text.is_empty() {

@@ -5,14 +5,17 @@
       <summary>Image file used for the desktop wallpaper</summary>
     </key>
     <key name="wallpaper-mode" type="s">
-      <default>'fill'</default>
+      <default>'zoom'</default>
       <choices>
-        <choice value="center"/>
-        <choice value="fill"/>
-        <choice value="fit"/>
-        <choice value="stretch"/>
+        <choice value="zoom"/>
+        <choice value="spanned"/>
+        <choice value="stretched"/>
+        <choice value="scaled"/>
+        <choice value="centered"/>
+        <choice value="mosaic"/>
+        <choice value="none"/>
       </choices>
-      <summary>How the wallpaper image is fitted to the output</summary>
+      <summary>How the wallpaper image is fitted to the output, or none to hide the wallpaper</summary>
     </key>
     <key name="monitor-wallpapers" type="a{ss}">
       <default>{}</default>
@@ -21,6 +24,23 @@
     <key name="monitor-wallpaper-modes" type="a{ss}">
       <default>{}</default>
       <summary>Per-monitor wallpaper scaling modes keyed by output connector name</summary>
+    </key>
+    <key name="slideshow" type="b">
+      <default>false</default>
+      <summary>Play the images of slideshow-folder as a slideshow</summary>
+    </key>
+    <key name="slideshow-folder" type="s">
+      <default>''</default>
+      <summary>Folder whose images, including those in its subfolders, the slideshow plays</summary>
+    </key>
+    <key name="slideshow-delay" type="i">
+      <range min="1" max="1440"/>
+      <default>15</default>
+      <summary>Minutes between slideshow images</summary>
+    </key>
+    <key name="slideshow-random" type="b">
+      <default>false</default>
+      <summary>Play slideshow images in random order instead of alphabetically</summary>
     </key>
     <key name="scroll-fade" type="b">
       <default>true</default>
