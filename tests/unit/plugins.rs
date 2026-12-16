@@ -1,4 +1,4 @@
-use super::{Listener, journal::Journal, matches_listener, take_lines};
+use super::{Listener, journal::Journal, matches_listener, reload_set, take_lines};
 use crate::plugin_protocol::Target;
 
 fn listener(target: &str) -> Listener {
@@ -61,4 +61,28 @@ fn a_plugin_line_is_handled_only_once_it_is_complete() {
     let mut buffer = b"set\tclock\tlabel\t12:00\nset\tclo".to_vec();
     assert_eq!(take_lines(&mut buffer), ["set\tclock\tlabel\t12:00\n"]);
     assert_eq!(buffer, b"set\tclo");
+}
+
+#[test]
+fn a_changed_or_removed_plugin_is_reloaded_with_everything_in_its_slots() {
+    let loaded = |id: &str, parent: Option<&str>, same: bool| (id.to_string(), parent.map(str::to_string), same);
+    let plugins = [
+        loaded("panel", None, false),
+        loaded("taskbar", Some("panel"), true),
+        loaded("badge", Some("taskbar"), true),
+        loaded("wallpaper", None, true),
+        loaded("clock", Some("panel"), true),
+        loaded("old", None, true),
+    ];
+    let wanted: Vec<String> = ["panel", "taskbar", "badge", "wallpaper", "clock"].map(String::from).to_vec();
+    let mut reload: Vec<String> = reload_set(&plugins, &wanted).into_iter().collect();
+    reload.sort();
+    assert_eq!(reload, ["badge", "clock", "old", "panel", "taskbar"]);
+}
+
+#[test]
+fn nothing_is_reloaded_when_nothing_changed() {
+    let plugins = [("clock".to_string(), Some("panel".to_string()), true), ("panel".to_string(), None, true)];
+    let wanted = ["clock".to_string(), "panel".to_string()];
+    assert!(reload_set(&plugins, &wanted).is_empty());
 }
