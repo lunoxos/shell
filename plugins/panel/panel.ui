@@ -3,13 +3,11 @@
   <object class="GtkWindow" id="panel">
     <property name="title">Lushell Panel</property>
     <property name="decorated">false</property>
-    <property name="default-height">48</property>
+    <property name="default-height">40</property>
     <property name="child">
       <object class="GtkBox" id="bar">
         <property name="orientation">horizontal</property>
         <property name="spacing">8</property>
-        <property name="margin-top">4</property>
-        <property name="margin-bottom">4</property>
         <child>
           <object class="GtkBox" id="left">
             <property name="orientation">horizontal</property>
@@ -35,13 +33,11 @@
   <object class="GtkWindow" id="panel-2">
     <property name="title">Lushell Panel</property>
     <property name="decorated">false</property>
-    <property name="default-height">48</property>
+    <property name="default-height">40</property>
     <property name="child">
       <object class="GtkBox" id="bar-2">
         <property name="orientation">horizontal</property>
         <property name="spacing">8</property>
-        <property name="margin-top">4</property>
-        <property name="margin-bottom">4</property>
         <child>
           <object class="GtkBox" id="left-2">
             <property name="orientation">horizontal</property>
@@ -67,13 +63,11 @@
   <object class="GtkWindow" id="panel-3">
     <property name="title">Lushell Panel</property>
     <property name="decorated">false</property>
-    <property name="default-height">48</property>
+    <property name="default-height">40</property>
     <property name="child">
       <object class="GtkBox" id="bar-3">
         <property name="orientation">horizontal</property>
         <property name="spacing">8</property>
-        <property name="margin-top">4</property>
-        <property name="margin-bottom">4</property>
         <child>
           <object class="GtkBox" id="left-3">
             <property name="orientation">horizontal</property>
@@ -99,13 +93,11 @@
   <object class="GtkWindow" id="panel-4">
     <property name="title">Lushell Panel</property>
     <property name="decorated">false</property>
-    <property name="default-height">48</property>
+    <property name="default-height">40</property>
     <property name="child">
       <object class="GtkBox" id="bar-4">
         <property name="orientation">horizontal</property>
         <property name="spacing">8</property>
-        <property name="margin-top">4</property>
-        <property name="margin-bottom">4</property>
         <child>
           <object class="GtkBox" id="left-4">
             <property name="orientation">horizontal</property>

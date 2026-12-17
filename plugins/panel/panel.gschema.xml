@@ -5,5 +5,11 @@
       <summary>Panel edges</summary>
       <description>One panel per entry, on the screen edge it names: top, bottom, left or right. The first one holds the other plugins; the rest start empty. Repeated or unknown edges are ignored.</description>
     </key>
+    <key name="size" type="i">
+      <range min="16" max="128"/>
+      <default>40</default>
+      <summary>Panel size</summary>
+      <description>Height of top and bottom panels, width of left and right ones, in pixels.</description>
+    </key>
   </schema>
 </schemalist>
