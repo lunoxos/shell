@@ -70,6 +70,13 @@ fn main() {
                 }
                 return;
             }
+            Event::Setting { key, value } if key == "vertical" => {
+                let vertical = lunox_plugin::variant(&value).and_then(|value| value.get::<bool>()).unwrap_or(false);
+                shell.set("root", "orientation", if vertical { "vertical" } else { "horizontal" });
+                shell.set("root", "hexpand", !vertical);
+                shell.set("root", "vexpand", vertical);
+                return;
+            }
             _ => return,
         }
         shell.set("empty", "visible", windows.is_empty());

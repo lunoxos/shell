@@ -6,9 +6,10 @@ PLUGINDIR ?= $(DATADIR)/lunox/plugins
 SCHEMA_DIR ?= $(DATADIR)/glib-2.0/schemas
 CARGO ?= cargo
 
-BINARY_PLUGINS = clock workspaces taskbar app-menu wallpaper switcher
-PLUGINS = panel $(BINARY_PLUGINS)
+BINARY_PLUGINS = panel clock workspaces taskbar app-menu wallpaper switcher
+PLUGINS = $(BINARY_PLUGINS)
 OLD_SCHEMA_FILES = org.lunox.lushell.gschema.xml
+SCHEMA_FILES = $(wildcard */*.gschema.xml)
 
 all: build
 
@@ -46,10 +47,16 @@ install:
 		fi; \
 	done
 	for schema in $(OLD_SCHEMA_FILES); do rm -f '$(DESTDIR)$(SCHEMA_DIR)/'"$$schema"; done
-	@if [ -z '$(DESTDIR)' ] && [ -d '$(SCHEMA_DIR)' ]; then glib-compile-schemas '$(SCHEMA_DIR)'; fi
+	install -d '$(DESTDIR)$(SCHEMA_DIR)'
+	for schema in $(SCHEMA_FILES); do \
+		install -m644 "$$schema" '$(DESTDIR)$(SCHEMA_DIR)/'"org.lunox.plugins.$$(basename "$$schema")"; \
+	done
+	@if [ -z '$(DESTDIR)' ]; then glib-compile-schemas '$(SCHEMA_DIR)'; fi
 
 uninstall:
 	for plugin in $(BINARY_PLUGINS); do rm -f '$(DESTDIR)$(LIBEXECDIR)/'"lunox-$$plugin"; done
 	for plugin in $(PLUGINS); do rm -rf '$(DESTDIR)$(PLUGINDIR)/'"$$plugin"; done
+	for schema in $(SCHEMA_FILES); do rm -f '$(DESTDIR)$(SCHEMA_DIR)/'"org.lunox.plugins.$$(basename "$$schema")"; done
+	@if [ -z '$(DESTDIR)' ] && [ -d '$(SCHEMA_DIR)' ]; then glib-compile-schemas '$(SCHEMA_DIR)'; fi
 
 .PHONY: all build test install uninstall

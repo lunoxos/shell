@@ -6,6 +6,7 @@ use gtk4::{
     },
     prelude::*,
 };
+use gtk4_layer_shell::{Edge, LayerShell};
 use std::collections::BTreeMap;
 
 pub type Objects = BTreeMap<String, glib::Object>;
@@ -142,7 +143,34 @@ pub fn value_to_text(value: &Value) -> String {
     String::new()
 }
 
+pub fn parse_anchor(text: &str) -> Result<[bool; 4], String> {
+    let mut anchors = [false; 4];
+    for edge in text.split([';', ',']).map(str::trim).filter(|edge| !edge.is_empty()) {
+        let index = ["top", "bottom", "left", "right"]
+            .iter()
+            .position(|known| *known == edge)
+            .ok_or_else(|| format!("{edge:?} is not top, bottom, left or right"))?;
+        anchors[index] = true;
+    }
+    Ok(anchors)
+}
+
+fn set_layer_anchor(object: &glib::Object, text: &str) -> Result<(), String> {
+    let window = object
+        .downcast_ref::<gtk4::Window>()
+        .filter(|window| window.is_layer_window())
+        .ok_or_else(|| format!("{} is not a layer-shell window", object.type_()))?;
+    let anchors = parse_anchor(text)?;
+    for (edge, anchored) in [Edge::Top, Edge::Bottom, Edge::Left, Edge::Right].into_iter().zip(anchors) {
+        window.set_anchor(edge, anchored);
+    }
+    Ok(())
+}
+
 pub fn set_property(object: &glib::Object, name: &str, text: &str) -> Result<(), String> {
+    if name == "layer-anchor" {
+        return set_layer_anchor(object, text);
+    }
     let pspec = object
         .find_property(name)
         .ok_or_else(|| format!("{} has no property {name}", object.type_()))?;
@@ -186,3 +214,7 @@ pub fn connect_signal(
         None
     }))
 }
+
+#[cfg(test)]
+#[path = "../../tests/unit/widgets.rs"]
+mod tests;

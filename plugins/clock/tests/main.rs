@@ -14,4 +14,8 @@ fn the_pattern_follows_the_toggles_unless_a_custom_format_is_set() {
     assert!(format.apply("format", &parse("'%H'")));
     assert_eq!(format.pattern(), "%H");
     assert!(!format.apply("first-day-of-week", &parse("'monday'")));
+    assert!(format.apply("format", &parse("''")));
+    assert!(format.apply("show-date", &parse("true")));
+    assert!(format.apply("vertical", &parse("true")));
+    assert_eq!(format.pattern(), "%a %d %b\n%I:%M:%S %p");
 }

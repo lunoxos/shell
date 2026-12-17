@@ -253,6 +253,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunox-panel"
+version = "0.1.0"
+dependencies = [
+ "lunox-plugin",
+]
+
+[[package]]
 name = "lunox-plugin"
 version = "0.1.0"
 dependencies = [

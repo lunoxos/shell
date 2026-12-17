@@ -1,0 +1,9 @@
+<schemalist>
+  <schema id="org.lunox.plugins.panel" path="/org/lunox/plugins/panel/">
+    <key name="panels" type="as">
+      <default>['bottom']</default>
+      <summary>Panel edges</summary>
+      <description>One panel per entry, on the screen edge it names: top, bottom, left or right. The first one holds the other plugins; the rest start empty. Repeated or unknown edges are ignored.</description>
+    </key>
+  </schema>
+</schemalist>

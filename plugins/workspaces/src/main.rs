@@ -182,6 +182,10 @@ fn main() {
                 activate(&pager.borrow(), number);
             }
         }
+        Event::Setting { key, value } if key == "vertical" => {
+            let vertical = lunox_plugin::variant(&value).and_then(|value| value.get::<bool>()).unwrap_or(false);
+            Shell.set("root", "orientation", if vertical { "vertical" } else { "horizontal" });
+        }
         Event::Setting { key, value } if key == "hide-when-single" => {
             let hide = lunox_plugin::variant(&value).and_then(|value| value.get::<bool>()).unwrap_or(false);
             let mut pager = pager.borrow_mut();

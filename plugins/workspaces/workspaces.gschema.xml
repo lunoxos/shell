@@ -5,5 +5,10 @@
       <summary>Hide when there is only one workspace</summary>
       <description>Hide the workspace buttons while there is a single workspace; they come back as soon as there are two.</description>
     </key>
+    <key name="vertical" type="b">
+      <default>false</default>
+      <summary>Vertical layout</summary>
+      <description>Lay the plugin out top to bottom, for panels on the left or right edge.</description>
+    </key>
   </schema>
 </schemalist>

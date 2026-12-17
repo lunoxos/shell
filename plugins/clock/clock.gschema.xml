@@ -26,5 +26,10 @@
       </choices>
       <summary>First day of the week in calendars</summary>
     </key>
+    <key name="vertical" type="b">
+      <default>false</default>
+      <summary>Vertical layout</summary>
+      <description>Put the date and the time on separate lines, for panels on the left or right edge.</description>
+    </key>
   </schema>
 </schemalist>

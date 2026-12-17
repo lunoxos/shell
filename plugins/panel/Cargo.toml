@@ -1,0 +1,8 @@
+[package]
+name = "lunox-panel"
+version.workspace = true
+edition.workspace = true
+autotests = false
+
+[dependencies]
+lunox-plugin.workspace = true

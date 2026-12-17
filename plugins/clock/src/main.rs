@@ -7,11 +7,12 @@ pub struct Format {
     pub use_24h: bool,
     pub show_date: bool,
     pub show_seconds: bool,
+    pub vertical: bool,
 }
 
 impl Default for Format {
     fn default() -> Self {
-        Self { custom: String::new(), use_24h: true, show_date: true, show_seconds: false }
+        Self { custom: String::new(), use_24h: true, show_date: true, show_seconds: false, vertical: false }
     }
 }
 
@@ -22,6 +23,7 @@ impl Format {
             "use-24h" => self.use_24h = value.get().unwrap_or(true),
             "show-date" => self.show_date = value.get().unwrap_or(true),
             "show-seconds" => self.show_seconds = value.get().unwrap_or(false),
+            "vertical" => self.vertical = value.get().unwrap_or(false),
             _ => return false,
         }
         true
@@ -33,7 +35,8 @@ impl Format {
         }
         let seconds = if self.show_seconds { ":%S" } else { "" };
         let time = if self.use_24h { format!("%H:%M{seconds}") } else { format!("%I:%M{seconds} %p") };
-        if self.show_date { format!("%a %d %b  {time}") } else { time }
+        let separator = if self.vertical { "\n" } else { "  " };
+        if self.show_date { format!("%a %d %b{separator}{time}") } else { time }
     }
 }
 
@@ -57,6 +60,7 @@ fn main() {
         }
     };
     let tick = Rc::new(tick);
+    Shell.set("root", "justify", "center");
     tick();
     let ticking = tick.clone();
     glib::timeout_add_seconds_local(1, move || {

@@ -1,0 +1,9 @@
+<schemalist>
+  <schema id="org.lunox.plugins.taskbar" path="/org/lunox/plugins/taskbar/">
+    <key name="vertical" type="b">
+      <default>false</default>
+      <summary>Vertical layout</summary>
+      <description>Lay the plugin out top to bottom, for panels on the left or right edge.</description>
+    </key>
+  </schema>
+</schemalist>

@@ -3,12 +3,37 @@ Type=Application
 Name=Panel
 Comment=The bar along the bottom of the screen, with room for other plugins
 Icon=preferences-desktop
+Exec=@LIBEXECDIR@/lunox-panel
 X-Lunox-Plugin=true
 X-Lunox-Ui=panel.ui
 
 [X-Lunox Window panel]
 Layer=top
 Anchor=left;right;bottom
-ExclusiveZone=48
+ExclusiveZone=auto
 Keyboard=none
 Namespace=lushell-panel
+
+[X-Lunox Window panel-2]
+Layer=top
+Anchor=left;right;bottom
+ExclusiveZone=auto
+Keyboard=none
+Namespace=lushell-panel-2
+Show=false
+
+[X-Lunox Window panel-3]
+Layer=top
+Anchor=left;right;bottom
+ExclusiveZone=auto
+Keyboard=none
+Namespace=lushell-panel-3
+Show=false
+
+[X-Lunox Window panel-4]
+Layer=top
+Anchor=left;right;bottom
+ExclusiveZone=auto
+Keyboard=none
+Namespace=lushell-panel-4
+Show=false
