@@ -19,6 +19,8 @@ fn paths() -> Paths {
         data_dir: "/home/test/.local/share/lunox/plugin-data/weather".into(),
         wayland_socket: Some("/run/user/1000/lunox-plugins/weather.wayland".into()),
         switcher_socket: Some("/run/user/1000/wayland-1.switcher.sock".into()),
+        session_bus: None,
+        system_bus: None,
     }
 }
 
@@ -63,4 +65,20 @@ fn each_permission_opens_only_its_own_door() {
 fn resource_limits_wrap_the_whole_sandbox() {
     let command = joined(&with_limits(vec!["bwrap".into(), "--".into(), "plugin".into()]));
     assert_eq!(command, "systemd-run --user --scope --quiet --collect -p MemoryMax=512M -p CPUQuota=100% -- bwrap -- plugin");
+}
+
+#[test]
+fn a_bus_permission_shows_only_the_filtered_proxy_socket() {
+    let descriptor = descriptor("dbus-system:org.freedesktop.NetworkManager;pipewire;");
+    let argv = descriptor.exec.clone().unwrap();
+    let mut paths = paths();
+    paths.system_bus = Some("/run/user/1000/lunox-plugins/weather.system-bus".into());
+    let command = joined(&bwrap(&descriptor, &argv, &paths));
+    assert!(command.contains("--bind /run/user/1000/lunox-plugins/weather.system-bus /run/user/1000/lunox-plugins/weather.system-bus"));
+    assert!(command.contains("--setenv DBUS_SYSTEM_BUS_ADDRESS unix:path=/run/user/1000/lunox-plugins/weather.system-bus"));
+    assert!(!command.contains("--setenv DBUS_SESSION_BUS_ADDRESS"));
+    assert!(command.contains("--bind-try /run/user/1000/pipewire-0 /run/user/1000/pipewire-0"));
+    let unset = command.find("--unsetenv DBUS_SYSTEM_BUS_ADDRESS").unwrap();
+    let set = command.find("--setenv DBUS_SYSTEM_BUS_ADDRESS").unwrap();
+    assert!(unset < set);
 }

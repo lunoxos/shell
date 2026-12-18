@@ -1,4 +1,4 @@
-use super::{Descriptor, Edge, ExclusiveZone, Keyboard, Layer, Parsed, Permission, Slot, children_of, discover, parse, parse_permission};
+use super::{Descriptor, Edge, ExclusiveZone, Keyboard, Layer, Parsed, Permission, Slot, children_of, discover, parse, parse_permission, place, split_entry};
 use std::path::{Path, PathBuf};
 
 fn plugin(id: &str, text: &str) -> Descriptor {
@@ -124,7 +124,27 @@ fn permissions_name_exactly_what_a_plugin_may_reach() {
     assert_eq!(parse_permission("wayland:workspaces", home), Ok(Permission::Wayland("workspaces".into())));
     assert_eq!(parse_permission("read:~/Pictures", home), Ok(Permission::Read("/home/test/Pictures".into())));
     assert_eq!(parse_permission("read:/usr/share/backgrounds", home), Ok(Permission::Read("/usr/share/backgrounds".into())));
-    for refused in ["read:Pictures", "read:~/../.ssh", "wayland:", "wayland:Work,spaces", "root", "network:all"] {
+    assert_eq!(parse_permission("pipewire", home), Ok(Permission::PipeWire));
+    assert_eq!(
+        parse_permission("dbus-system:org.freedesktop.NetworkManager", home),
+        Ok(Permission::Bus { system: true, name: "org.freedesktop.NetworkManager".into() })
+    );
+    assert_eq!(
+        parse_permission("dbus-session:org.mpris.MediaPlayer2.*", home),
+        Ok(Permission::Bus { system: false, name: "org.mpris.MediaPlayer2.*".into() })
+    );
+    for refused in [
+        "read:Pictures",
+        "read:~/../.ssh",
+        "wayland:",
+        "wayland:Work,spaces",
+        "root",
+        "network:all",
+        "dbus-session:*",
+        "dbus-system:org",
+        "dbus-system:org..x",
+        "dbus-session:org.a b",
+    ] {
         assert!(parse_permission(refused, home).is_err(), "{refused} should be refused");
     }
 }
@@ -136,4 +156,43 @@ fn a_plugin_with_an_unknown_permission_is_refused_and_settings_default_to_its_id
     let clock = plugin("clock", "[Desktop Entry]\nX-Lunox-Plugin=true\nExec=x\nX-Lunox-Permissions=network;\n");
     assert_eq!(clock.permissions, [Permission::Network]);
     assert_eq!(clock.settings, "org.lunox.plugins.clock");
+}
+
+fn applet(id: &str, slot: &str) -> Descriptor {
+    plugin(id, &format!("[Desktop Entry]\nX-Lunox-Plugin=true\nX-Lunox-Ui={id}.ui\nX-Lunox-Slot={slot}\n"))
+}
+
+#[test]
+fn a_layout_entry_is_a_plugin_id_with_an_optional_instance_name() {
+    assert_eq!(split_entry("clock"), Some(("clock", None)));
+    assert_eq!(split_entry("separator:2"), Some(("separator", Some("2"))));
+    assert_eq!(split_entry("separator:"), None);
+    assert_eq!(split_entry("a/b"), None);
+}
+
+#[test]
+fn a_parent_layout_places_each_listed_instance_in_its_area_and_order() {
+    let layouts = std::collections::BTreeMap::from([(
+        "panel".to_string(),
+        vec![
+            ("left".to_string(), vec!["separator:1".to_string()]),
+            ("right".to_string(), vec!["clock".to_string(), "separator:2".to_string(), "separator:1".to_string()]),
+        ],
+    )]);
+    let placed = place(
+        vec![
+            applet("clock", "panel:right"),
+            applet("separator", "panel:right"),
+            applet("weather", "panel:right"),
+            applet("icons", "wallpaper:desktop"),
+        ],
+        &layouts,
+    );
+    let ids: Vec<&str> = placed.iter().map(|descriptor| descriptor.id.as_str()).collect();
+    assert_eq!(ids, ["clock", "separator:1", "separator:2", "icons"]);
+    assert_eq!(placed[1].slot, Some(Slot { plugin: "panel".into(), widget: "left".into() }));
+    assert_eq!(placed[2].order, 1);
+    assert_eq!(placed[2].base_id(), "separator");
+    assert_eq!(placed[2].settings_path(), "/org/lunox/plugins/separator/2/");
+    assert_eq!(placed[0].settings_path(), "/org/lunox/plugins/clock/");
 }

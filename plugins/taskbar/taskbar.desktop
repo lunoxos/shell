@@ -1,11 +1,12 @@
 [Desktop Entry]
 Type=Application
 Name=Taskbar
-Comment=One button per open window
+Comment=One button per app, for its open windows and pinned apps
 Icon=view-list
 Exec=@LIBEXECDIR@/lunox-taskbar
 X-Lunox-Plugin=true
 X-Lunox-Ui=taskbar.ui
 X-Lunox-Slot=panel:middle
 X-Lunox-Order=10
-X-Lunox-Services=windows;
+X-Lunox-Services=windows;apps;
+X-Lunox-Permissions=read:~/.config/gtk-3.0;read:~/.local/share/applications;read:~/.local/share/flatpak/exports/share;read:/var/lib/flatpak/exports/share;

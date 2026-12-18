@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface>
+  <object class="GtkWindow" id="popups">
+    <property name="title">Lushell Notifications</property>
+    <property name="decorated">false</property>
+    <property name="resizable">false</property>
+    <style>
+      <class name="lunox-notifications"/>
+    </style>
+    <property name="child">
+      <object class="GtkBox" id="list">
+        <property name="orientation">vertical</property>
+        <property name="spacing">12</property>
+        <property name="width-request">360</property>
+        <child>
+          <object class="GtkRevealer" id="popup">
+            <property name="visible">false</property>
+            <property name="transition-type">crossfade</property>
+            <property name="transition-duration">250</property>
+            <property name="child">
+              <object class="GtkFrame" id="card">
+                <style>
+                  <class name="background"/>
+                  <class name="lunox-notification"/>
+                </style>
+                <property name="child">
+                  <object class="GtkBox" id="content">
+                    <property name="orientation">horizontal</property>
+                    <property name="spacing">12</property>
+                    <property name="margin-top">12</property>
+                    <property name="margin-bottom">12</property>
+                    <property name="margin-start">12</property>
+                    <property name="margin-end">12</property>
+                    <child>
+                      <object class="GtkImage" id="icon">
+                        <property name="pixel-size">48</property>
+                        <property name="valign">start</property>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkBox" id="text">
+                        <property name="orientation">vertical</property>
+                        <property name="spacing">4</property>
+                        <property name="hexpand">true</property>
+                        <child>
+                          <object class="GtkLabel" id="summary">
+                            <property name="xalign">0</property>
+                            <property name="wrap">true</property>
+                            <property name="wrap-mode">word-char</property>
+                            <attributes>
+                              <attribute name="weight" value="bold"/>
+                            </attributes>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkLabel" id="body">
+                            <property name="xalign">0</property>
+                            <property name="wrap">true</property>
+                            <property name="wrap-mode">word-char</property>
+                          </object>
+                        </child>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkButton" id="close">
+                        <property name="icon-name">window-close-symbolic</property>
+                        <property name="has-frame">false</property>
+                        <property name="valign">start</property>
+                      </object>
+                    </child>
+                  </object>
+                </property>
+              </object>
+            </property>
+          </object>
+        </child>
+      </object>
+    </property>
+  </object>
+</interface>

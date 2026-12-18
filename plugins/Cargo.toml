@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["api", "panel", "clock", "workspaces", "taskbar", "app-menu", "wallpaper", "switcher"]
+members = ["api", "panel", "clock", "workspaces", "taskbar", "app-menu", "wallpaper", "switcher", "notifications", "audio", "network", "battery", "layout", "notification-menu", "tray", "separator"]
 
 [workspace.package]
 version = "0.1.0"

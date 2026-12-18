@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Separator
+Comment=Space, or a line with space, between panel plugins
+Icon=list-remove
+Exec=@LIBEXECDIR@/lunox-separator
+X-Lunox-Plugin=true
+X-Lunox-Ui=separator.ui
+X-Lunox-Slot=panel:right

@@ -1,5 +1,5 @@
 use gtk4::{
-    Builder, BuilderRustScope, Buildable, Widget, gdk, gdk_pixbuf, gio,
+    Builder, BuilderRustScope, Widget, gdk, gdk_pixbuf, gio,
     glib::{
         self, EnumClass, EnumValue, ParamFlags, Type, Value, gobject_ffi,
         subclass::signal::SignalId, translate::ToGlibPtr,
@@ -20,7 +20,7 @@ pub fn builder() -> Builder {
 pub fn build(xml: &str) -> Result<Objects, String> {
     let builder = builder();
     builder.add_from_string(xml).map_err(|error| error.to_string())?;
-    Ok(named_objects(&builder, None))
+    Ok(named_objects(&builder, xml, None))
 }
 
 pub fn build_copy(xml: &str, template: &str, number: u32) -> Result<(Widget, Objects), String> {
@@ -31,18 +31,29 @@ pub fn build_copy(xml: &str, template: &str, number: u32) -> Result<(Widget, Obj
     let copy = builder
         .object::<Widget>(template)
         .ok_or_else(|| format!("{template} is not a widget"))?;
-    Ok((copy, named_objects(&builder, Some(number))))
+    Ok((copy, named_objects(&builder, xml, Some(number))))
 }
 
-fn named_objects(builder: &Builder, number: Option<u32>) -> Objects {
-    builder
-        .objects()
+pub fn object_ids(xml: &str) -> Vec<String> {
+    xml.split("<object")
+        .skip(1)
+        .filter_map(|tag| {
+            let tag = &tag[..tag.find('>')?];
+            let start = tag.find(" id=\"")? + 5;
+            let length = tag[start..].find('"')?;
+            Some(tag[start..start + length].to_string())
+        })
+        .collect()
+}
+
+fn named_objects(builder: &Builder, xml: &str, number: Option<u32>) -> Objects {
+    object_ids(xml)
         .into_iter()
-        .filter_map(|object| {
-            let id = object.dynamic_cast_ref::<Buildable>()?.buildable_id()?;
+        .filter_map(|id| {
+            let object = builder.object::<glib::Object>(id.as_str())?;
             let key = match number {
                 Some(number) => format!("{id}#{number}"),
-                None => id.to_string(),
+                None => id,
             };
             Some((key, object))
         })

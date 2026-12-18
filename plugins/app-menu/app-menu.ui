@@ -1,12 +1,51 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <interface>
-  <object class="GtkMenuButton" id="root">
-    <property name="label">Menu</property>
-    <property name="direction">up</property>
-    <property name="popover">popover</property>
+  <object class="GtkBox" id="root">
+    <child>
+      <object class="GtkMenuButton" id="button">
+        <property name="has-frame">false</property>
+        <property name="direction">up</property>
+        <child>
+          <object class="GtkGestureClick" id="secondary">
+            <property name="button">3</property>
+          </object>
+        </child>
+        <property name="child">
+          <object class="GtkBox">
+            <property name="spacing">6</property>
+            <child>
+              <object class="GtkImage" id="menu-icon">
+                <property name="icon-name">start-here-symbolic</property>
+              </object>
+            </child>
+            <child>
+              <object class="GtkLabel" id="menu-label">
+                <property name="label">Menu</property>
+                <property name="visible">false</property>
+              </object>
+            </child>
+          </object>
+        </property>
+        <property name="popover">popover</property>
+      </object>
+    </child>
+    <child>
+      <object class="GtkPopover" id="edit-popover">
+        <property name="child">
+          <object class="GtkButton" id="edit">
+            <property name="has-frame">false</property>
+            <property name="child">
+              <object class="GtkLabel">
+                <property name="label">Edit Menu</property>
+                <property name="xalign">0</property>
+              </object>
+            </property>
+          </object>
+        </property>
+      </object>
+    </child>
   </object>
   <object class="GtkPopover" id="popover">
-    <property name="has-arrow">false</property>
     <property name="child">
       <object class="GtkBox">
         <property name="orientation">vertical</property>
@@ -21,38 +60,151 @@
           </object>
         </child>
         <child>
-          <object class="GtkScrolledWindow">
-            <property name="hscrollbar-policy">never</property>
-            <property name="min-content-width">340</property>
-            <property name="min-content-height">420</property>
-            <property name="child">
-              <object class="GtkBox" id="list">
-                <property name="orientation">vertical</property>
-                <child>
-                  <object class="GtkButton" id="app">
-                    <property name="visible">false</property>
-                    <property name="has-frame">false</property>
-                    <property name="child">
-                      <object class="GtkBox">
-                        <property name="orientation">horizontal</property>
-                        <property name="spacing">8</property>
+          <object class="GtkBox">
+            <property name="spacing">6</property>
+            <child>
+              <object class="GtkScrolledWindow" id="categories-pane">
+                <property name="hscrollbar-policy">never</property>
+                <property name="propagate-natural-width">true</property>
+                <property name="min-content-height">420</property>
+                <property name="child">
+                  <object class="GtkBox" id="categories">
+                    <property name="orientation">vertical</property>
+                    <child>
+                      <object class="GtkToggleButton" id="all">
+                        <property name="has-frame">false</property>
                         <child>
-                          <object class="GtkImage" id="icon">
-                            <property name="pixel-size">24</property>
-                            <property name="icon-name">application-x-executable</property>
-                          </object>
+                          <object class="GtkEventControllerMotion" id="all-hover"/>
                         </child>
-                        <child>
-                          <object class="GtkLabel" id="name">
-                            <property name="xalign">0</property>
+                        <property name="child">
+                          <object class="GtkBox">
+                            <property name="spacing">8</property>
+                            <child>
+                              <object class="GtkImage" id="all-icon">
+                                <property name="pixel-size">24</property>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="GtkLabel" id="all-name">
+                                <property name="label">All Applications</property>
+                                <property name="xalign">0</property>
+                              </object>
+                            </child>
                           </object>
-                        </child>
+                        </property>
                       </object>
-                    </property>
+                    </child>
+                    <child>
+                      <object class="GtkToggleButton" id="category">
+                        <property name="visible">false</property>
+                        <property name="has-frame">false</property>
+                        <child>
+                          <object class="GtkEventControllerMotion" id="category-hover"/>
+                        </child>
+                        <property name="child">
+                          <object class="GtkBox">
+                            <property name="spacing">8</property>
+                            <child>
+                              <object class="GtkImage" id="category-icon">
+                                <property name="pixel-size">24</property>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="GtkLabel" id="category-name">
+                                <property name="xalign">0</property>
+                              </object>
+                            </child>
+                          </object>
+                        </property>
+                      </object>
+                    </child>
                   </object>
-                </child>
+                </property>
               </object>
-            </property>
+            </child>
+            <child>
+              <object class="GtkSeparator" id="categories-separator">
+                <property name="orientation">vertical</property>
+              </object>
+            </child>
+            <child>
+              <object class="GtkScrolledWindow">
+                <property name="hscrollbar-policy">never</property>
+                <property name="hexpand">true</property>
+                <property name="min-content-width">340</property>
+                <property name="min-content-height">420</property>
+                <property name="child">
+                  <object class="GtkBox" id="list">
+                    <property name="orientation">vertical</property>
+                    <child>
+                      <object class="GtkButton" id="app">
+                        <property name="visible">false</property>
+                        <property name="has-frame">false</property>
+                        <property name="child">
+                          <object class="GtkBox">
+                            <property name="orientation">horizontal</property>
+                            <property name="spacing">8</property>
+                            <child>
+                              <object class="GtkImage" id="icon">
+                                <property name="pixel-size">24</property>
+                                <property name="icon-name">application-x-executable</property>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="GtkLabel" id="name">
+                                <property name="xalign">0</property>
+                              </object>
+                            </child>
+                          </object>
+                        </property>
+                      </object>
+                    </child>
+                  </object>
+                </property>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="GtkBox">
+            <property name="orientation">horizontal</property>
+            <property name="spacing">6</property>
+            <property name="homogeneous">true</property>
+            <child>
+              <object class="GtkButton" id="lock">
+                <property name="icon-name">system-lock-screen-symbolic</property>
+                <property name="tooltip-text">Lock</property>
+                <property name="has-frame">false</property>
+              </object>
+            </child>
+            <child>
+              <object class="GtkButton" id="logout">
+                <property name="icon-name">system-log-out-symbolic</property>
+                <property name="tooltip-text">Log Out</property>
+                <property name="has-frame">false</property>
+              </object>
+            </child>
+            <child>
+              <object class="GtkButton" id="suspend">
+                <property name="icon-name">weather-clear-night-symbolic</property>
+                <property name="tooltip-text">Suspend</property>
+                <property name="has-frame">false</property>
+              </object>
+            </child>
+            <child>
+              <object class="GtkButton" id="restart">
+                <property name="icon-name">system-reboot-symbolic</property>
+                <property name="tooltip-text">Restart</property>
+                <property name="has-frame">false</property>
+              </object>
+            </child>
+            <child>
+              <object class="GtkButton" id="shutdown">
+                <property name="icon-name">system-shutdown-symbolic</property>
+                <property name="tooltip-text">Shut Down</property>
+                <property name="has-frame">false</property>
+              </object>
+            </child>
           </object>
         </child>
       </object>

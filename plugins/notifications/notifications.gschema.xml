@@ -1,0 +1,15 @@
+<schemalist>
+  <schema id="org.lunox.plugins.notifications" path="/org/lunox/plugins/notifications/">
+    <key name="position" type="s">
+      <choices>
+        <choice value="top-left"/>
+        <choice value="top-right"/>
+        <choice value="bottom-left"/>
+        <choice value="bottom-right"/>
+      </choices>
+      <default>'top-right'</default>
+      <summary>Position</summary>
+      <description>Screen corner the notifications appear in, next to any panel there.</description>
+    </key>
+  </schema>
+</schemalist>

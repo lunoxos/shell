@@ -6,7 +6,7 @@ PLUGINDIR ?= $(DATADIR)/lunox/plugins
 SCHEMA_DIR ?= $(DATADIR)/glib-2.0/schemas
 CARGO ?= cargo
 
-BINARY_PLUGINS = panel clock workspaces taskbar app-menu wallpaper switcher
+BINARY_PLUGINS = panel clock workspaces taskbar app-menu wallpaper switcher notifications audio network battery layout notification-menu tray separator
 PLUGINS = $(BINARY_PLUGINS)
 OLD_SCHEMA_FILES = org.lunox.lushell.gschema.xml
 SCHEMA_FILES = $(wildcard */*.gschema.xml)

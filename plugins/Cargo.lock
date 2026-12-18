@@ -246,7 +246,50 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunox-audio"
+version = "0.1.0"
+dependencies = [
+ "lunox-plugin",
+]
+
+[[package]]
+name = "lunox-battery"
+version = "0.1.0"
+dependencies = [
+ "lunox-plugin",
+]
+
+[[package]]
 name = "lunox-clock"
+version = "0.1.0"
+dependencies = [
+ "lunox-plugin",
+]
+
+[[package]]
+name = "lunox-layout"
+version = "0.1.0"
+dependencies = [
+ "gio",
+ "lunox-plugin",
+]
+
+[[package]]
+name = "lunox-network"
+version = "0.1.0"
+dependencies = [
+ "lunox-plugin",
+]
+
+[[package]]
+name = "lunox-notification-menu"
+version = "0.1.0"
+dependencies = [
+ "lunox-plugin",
+]
+
+[[package]]
+name = "lunox-notifications"
 version = "0.1.0"
 dependencies = [
  "lunox-plugin",
@@ -263,7 +306,15 @@ dependencies = [
 name = "lunox-plugin"
 version = "0.1.0"
 dependencies = [
+ "gio",
  "glib",
+]
+
+[[package]]
+name = "lunox-separator"
+version = "0.1.0"
+dependencies = [
+ "lunox-plugin",
 ]
 
 [[package]]
@@ -275,6 +326,14 @@ dependencies = [
 
 [[package]]
 name = "lunox-taskbar"
+version = "0.1.0"
+dependencies = [
+ "gio",
+ "lunox-plugin",
+]
+
+[[package]]
+name = "lunox-tray"
 version = "0.1.0"
 dependencies = [
  "lunox-plugin",

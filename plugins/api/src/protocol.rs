@@ -10,8 +10,19 @@ pub enum Command {
     WindowActivate { window: u32 },
     WindowMinimize { window: u32 },
     WindowRestore { window: u32 },
+    WindowMaximize { window: u32 },
+    WindowUnmaximize { window: u32 },
+    WindowClose { window: u32 },
     WindowButton { window: u32, target: String },
     Launch { app: String },
+    LaunchAction { app: String, action: String },
+    OpenSettings { module: String },
+    Session { action: String },
+    SetSetting { key: String, value: String },
+    NotificationClose { id: u32 },
+    NotificationClear,
+    TrayActivate { id: u32, target: String },
+    TrayMenu { id: u32, target: String },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -20,6 +31,7 @@ pub struct WindowInfo {
     pub app_id: String,
     pub title: String,
     pub minimized: bool,
+    pub maximized: bool,
     pub activated: bool,
 }
 
@@ -31,6 +43,11 @@ pub enum Event {
     Window(WindowInfo),
     WindowClosed { window: u32 },
     Setting { key: String, value: String },
+    Notification { id: u32, icon: String, summary: String, body: String, expired: bool },
+    NotificationExpired { id: u32 },
+    NotificationClosed { id: u32 },
+    TrayItem { id: u32, icon: String, title: String },
+    TrayItemRemoved { id: u32 },
 }
 
 pub fn escape(field: &str) -> String {
@@ -98,10 +115,21 @@ impl Command {
             Command::WindowActivate { window } => encode_line(&["window-activate", &window.to_string()]),
             Command::WindowMinimize { window } => encode_line(&["window-minimize", &window.to_string()]),
             Command::WindowRestore { window } => encode_line(&["window-restore", &window.to_string()]),
+            Command::WindowMaximize { window } => encode_line(&["window-maximize", &window.to_string()]),
+            Command::WindowUnmaximize { window } => encode_line(&["window-unmaximize", &window.to_string()]),
+            Command::WindowClose { window } => encode_line(&["window-close", &window.to_string()]),
             Command::WindowButton { window, target } => {
                 encode_line(&["window-button", &window.to_string(), target])
             }
             Command::Launch { app } => encode_line(&["launch", app]),
+            Command::LaunchAction { app, action } => encode_line(&["launch-action", app, action]),
+            Command::OpenSettings { module } => encode_line(&["open-settings", module]),
+            Command::Session { action } => encode_line(&["session", action]),
+            Command::SetSetting { key, value } => encode_line(&["set-setting", key, value]),
+            Command::NotificationClose { id } => encode_line(&["notification-close", &id.to_string()]),
+            Command::NotificationClear => encode_line(&["notification-clear"]),
+            Command::TrayActivate { id, target } => encode_line(&["tray-activate", &id.to_string(), target]),
+            Command::TrayMenu { id, target } => encode_line(&["tray-menu", &id.to_string(), target]),
         }
     }
 
@@ -121,8 +149,19 @@ impl Command {
             ("window-activate", 2) => Command::WindowActivate { window: number(1)? },
             ("window-minimize", 2) => Command::WindowMinimize { window: number(1)? },
             ("window-restore", 2) => Command::WindowRestore { window: number(1)? },
+            ("window-maximize", 2) => Command::WindowMaximize { window: number(1)? },
+            ("window-unmaximize", 2) => Command::WindowUnmaximize { window: number(1)? },
+            ("window-close", 2) => Command::WindowClose { window: number(1)? },
             ("window-button", 3) => Command::WindowButton { window: number(1)?, target: field(2)? },
             ("launch", 2) => Command::Launch { app: field(1)? },
+            ("launch-action", 3) => Command::LaunchAction { app: field(1)?, action: field(2)? },
+            ("open-settings", 2) => Command::OpenSettings { module: field(1)? },
+            ("session", 2) => Command::Session { action: field(1)? },
+            ("set-setting", 3) => Command::SetSetting { key: field(1)?, value: field(2)? },
+            ("notification-close", 2) => Command::NotificationClose { id: number(1)? },
+            ("notification-clear", 1) => Command::NotificationClear,
+            ("tray-activate", 3) => Command::TrayActivate { id: number(1)?, target: field(2)? },
+            ("tray-menu", 3) => Command::TrayMenu { id: number(1)?, target: field(2)? },
             _ => return None,
         };
         Some(command)
@@ -142,10 +181,18 @@ impl Event {
                 &window.app_id,
                 &window.title,
                 flag(window.minimized),
+                flag(window.maximized),
                 flag(window.activated),
             ]),
             Event::WindowClosed { window } => encode_line(&["window-closed", &window.to_string()]),
             Event::Setting { key, value } => encode_line(&["setting", key, value]),
+            Event::Notification { id, icon, summary, body, expired } => {
+                encode_line(&["notification", &id.to_string(), icon, summary, body, flag(*expired)])
+            }
+            Event::NotificationExpired { id } => encode_line(&["notification-expired", &id.to_string()]),
+            Event::NotificationClosed { id } => encode_line(&["notification-closed", &id.to_string()]),
+            Event::TrayItem { id, icon, title } => encode_line(&["tray-item", &id.to_string(), icon, title]),
+            Event::TrayItemRemoved { id } => encode_line(&["tray-item-removed", &id.to_string()]),
         }
     }
 
@@ -158,15 +205,27 @@ impl Event {
             ("scope-removed", 2) => Event::ScopeRemoved { scope: field(1)? },
             ("signal", 3) => Event::Signal { target: field(1)?, signal: field(2)?, value: None },
             ("signal", 4) => Event::Signal { target: field(1)?, signal: field(2)?, value: field(3) },
-            ("window", 6) => Event::Window(WindowInfo {
+            ("window", 7) => Event::Window(WindowInfo {
                 id: number(1)?,
                 app_id: field(2)?,
                 title: field(3)?,
                 minimized: fields[4] == "1",
-                activated: fields[5] == "1",
+                maximized: fields[5] == "1",
+                activated: fields[6] == "1",
             }),
             ("window-closed", 2) => Event::WindowClosed { window: number(1)? },
             ("setting", 3) => Event::Setting { key: field(1)?, value: field(2)? },
+            ("notification", 6) => Event::Notification {
+                id: number(1)?,
+                icon: field(2)?,
+                summary: field(3)?,
+                body: field(4)?,
+                expired: fields[5] == "1",
+            },
+            ("notification-expired", 2) => Event::NotificationExpired { id: number(1)? },
+            ("notification-closed", 2) => Event::NotificationClosed { id: number(1)? },
+            ("tray-item", 4) => Event::TrayItem { id: number(1)?, icon: field(2)?, title: field(3)? },
+            ("tray-item-removed", 2) => Event::TrayItemRemoved { id: number(1)? },
             _ => return None,
         };
         Some(event)

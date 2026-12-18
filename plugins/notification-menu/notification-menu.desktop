@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Notifications menu
+Comment=All the notifications apps sent
+Icon=preferences-system-notifications
+Exec=@LIBEXECDIR@/lunox-notification-menu
+X-Lunox-Plugin=true
+X-Lunox-Ui=notification-menu.ui
+X-Lunox-Slot=panel:right
+X-Lunox-Order=90
+X-Lunox-Services=notifications;apps;

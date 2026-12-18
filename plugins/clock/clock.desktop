@@ -7,4 +7,5 @@ Exec=@LIBEXECDIR@/lunox-clock
 X-Lunox-Plugin=true
 X-Lunox-Ui=clock.ui
 X-Lunox-Slot=panel:right
-X-Lunox-Order=10
+X-Lunox-Order=100
+X-Lunox-Services=apps;

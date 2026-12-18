@@ -6,5 +6,5 @@ autotests = false
 
 [dependencies]
 gtk = "0.18"
-gtk-layer-shell = "0.8"
+gtk-layer-shell = { version = "0.8", features = ["v0_6"] }
 cairo-rs = { version = "0.18", features = ["png"] }

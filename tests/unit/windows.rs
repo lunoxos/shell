@@ -7,7 +7,7 @@ fn encode(states: &[State]) -> Vec<u8> {
 }
 
 fn window(id: u32, title: &str, minimized: bool) -> WindowInfo {
-    WindowInfo { id, app_id: "app".into(), title: title.into(), minimized, activated: false }
+    WindowInfo { id, app_id: "app".into(), title: title.into(), minimized, maximized: false, activated: false }
 }
 
 #[test]

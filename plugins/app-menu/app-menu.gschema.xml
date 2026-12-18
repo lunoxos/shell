@@ -1,0 +1,9 @@
+<schemalist>
+  <schema id="org.lunox.plugins.app-menu" path="/org/lunox/plugins/app-menu/">
+    <key name="show-label" type="b">
+      <default>false</default>
+      <summary>Show the label</summary>
+      <description>Show the word Menu next to the menu icon.</description>
+    </key>
+  </schema>
+</schemalist>

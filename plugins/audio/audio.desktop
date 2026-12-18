@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Audio
+Comment=Volume and the media now playing
+Icon=audio-volume-high
+Exec=@LIBEXECDIR@/lunox-audio
+X-Lunox-Plugin=true
+X-Lunox-Ui=audio.ui
+X-Lunox-Slot=panel:right
+X-Lunox-Order=40
+X-Lunox-Services=apps;
+X-Lunox-Permissions=pipewire;dbus-session:org.mpris.MediaPlayer2.*;

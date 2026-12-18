@@ -167,7 +167,7 @@ fn set_nonblocking(fd: c_int) -> io::Result<()> {
     Ok(())
 }
 
-fn die_with_parent(parent: c_int) -> io::Result<()> {
+pub(crate) fn die_with_parent(parent: c_int) -> io::Result<()> {
     if unsafe { prctl(PR_SET_PDEATHSIG, SIGTERM as c_ulong) } != 0 {
         return Err(io::Error::last_os_error());
     }

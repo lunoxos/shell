@@ -9,3 +9,7 @@ path = "src/lib.rs"
 
 [dependencies]
 glib = "0.21"
+gio = { version = "0.21", optional = true }
+
+[features]
+dbus = ["dep:gio"]

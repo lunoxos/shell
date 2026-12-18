@@ -76,7 +76,7 @@ fn connect() -> Result<Pager, Box<dyn Error>> {
         buttons: Vec::new(),
         shown: Vec::new(),
         made: 0,
-        hide_when_single: false,
+        hide_when_single: true,
         visible: None,
     })
 }

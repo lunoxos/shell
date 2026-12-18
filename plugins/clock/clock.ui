@@ -1,4 +1,39 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <interface>
-  <object class="GtkLabel" id="root"/>
+  <object class="GtkMenuButton" id="root">
+    <property name="has-frame">false</property>
+    <property name="always-show-arrow">false</property>
+    <property name="child">
+      <object class="GtkLabel" id="time">
+        <property name="justify">center</property>
+      </object>
+    </property>
+    <property name="popover">
+      <object class="GtkPopover" id="popover">
+        <property name="child">
+          <object class="GtkBox">
+            <property name="orientation">vertical</property>
+            <property name="spacing">6</property>
+            <child>
+              <object class="GtkCalendar" id="calendar"/>
+            </child>
+            <child>
+              <object class="GtkSeparator"/>
+            </child>
+            <child>
+              <object class="GtkButton" id="settings">
+                <property name="has-frame">false</property>
+                <property name="child">
+                  <object class="GtkLabel">
+                    <property name="label">Date and Time Settings</property>
+                    <property name="xalign">0</property>
+                  </object>
+                </property>
+              </object>
+            </child>
+          </object>
+        </property>
+      </object>
+    </property>
+  </object>
 </interface>

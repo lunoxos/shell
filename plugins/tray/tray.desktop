@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=System tray
+Comment=Icons and menus apps put in the panel
+Icon=preferences-desktop
+Exec=@LIBEXECDIR@/lunox-tray
+X-Lunox-Plugin=true
+X-Lunox-Ui=tray.ui
+X-Lunox-Slot=panel:right
+X-Lunox-Order=15
+X-Lunox-Services=tray;

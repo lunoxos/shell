@@ -1,0 +1,34 @@
+<schemalist>
+  <schema id="org.lunox.plugins.separator">
+    <key name="style" type="s">
+      <choices>
+        <choice value="padding"/>
+        <choice value="line"/>
+      </choices>
+      <default>'line'</default>
+      <summary>Style</summary>
+      <description>padding is empty space; line is a line inside that space.</description>
+    </key>
+    <key name="padding" type="i">
+      <range min="0" max="64"/>
+      <default>8</default>
+      <summary>Padding</summary>
+      <description>Width of the separator on a top or bottom panel, height on a left or right one, in pixels.</description>
+    </key>
+    <key name="line-position" type="s">
+      <choices>
+        <choice value="left"/>
+        <choice value="center"/>
+        <choice value="right"/>
+      </choices>
+      <default>'center'</default>
+      <summary>Line position</summary>
+      <description>Where the line sits inside the padding. On a left or right panel, left is the top and right the bottom.</description>
+    </key>
+    <key name="vertical" type="b">
+      <default>false</default>
+      <summary>Vertical layout</summary>
+      <description>Lay the plugin out top to bottom, for panels on the left or right edge.</description>
+    </key>
+  </schema>
+</schemalist>

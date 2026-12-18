@@ -1,0 +1,21 @@
+[Desktop Entry]
+Type=Application
+Name=Notifications
+Comment=Pop-ups for the notifications apps send
+Icon=preferences-system-notifications
+Exec=@LIBEXECDIR@/lunox-notifications
+X-Lunox-Plugin=true
+X-Lunox-Ui=notifications.ui
+X-Lunox-Css=style.css
+X-Lunox-Services=notifications;
+
+[X-Lunox Window popups]
+Layer=overlay
+Anchor=top;right
+MarginTop=12
+MarginBottom=12
+MarginLeft=12
+MarginRight=12
+Keyboard=none
+Show=false
+Namespace=lushell-notifications

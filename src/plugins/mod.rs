@@ -1,6 +1,7 @@
 pub mod catalog;
 pub mod contexts;
 pub mod approval;
+pub mod bus_proxy;
 pub mod journal;
 pub mod sandbox;
 pub mod tiled;
@@ -8,6 +9,8 @@ pub mod widgets;
 
 use crate::{
     isolator::{Ending, Isolated},
+    notifications::{self, SharedNotifications},
+    tray::{self, SharedTray},
     plugin_protocol::{Command, Event, Target, copy_name, scoped},
     windows::{self, SharedWindows},
 };
@@ -30,6 +33,10 @@ const MAX_LINE: usize = 1 << 20;
 const QUIET_BEFORE_RELOAD: Duration = Duration::from_secs(1);
 const WINDOWS_SERVICE: &str = "windows";
 const APPS_SERVICE: &str = "apps";
+const SESSION_SERVICE: &str = "session";
+const NOTIFICATIONS_SERVICE: &str = "notifications";
+const TRAY_SERVICE: &str = "tray";
+const SLOTS_KEY: &str = "slots";
 const MAX_COPIES: usize = 2000;
 
 struct Instance {
@@ -63,12 +70,13 @@ struct Plugin {
     needs_rebuild: bool,
     gone: bool,
     wayland: Option<contexts::Socket>,
+    buses: Vec<bus_proxy::BusProxy>,
     settings: Option<(gio::Settings, Vec<String>)>,
 }
 
 enum Delivery {
     Plugin(usize),
-    WindowWatchers,
+    Watchers(&'static str),
 }
 
 #[derive(Default)]
@@ -97,9 +105,9 @@ impl Outbox {
         for (delivery, event) in items {
             match delivery {
                 Delivery::Plugin(index) => host.deliver(index, &event),
-                Delivery::WindowWatchers => {
+                Delivery::Watchers(service) => {
                     for index in 0..host.plugins.len() {
-                        if host.plugins[index].descriptor.wants(WINDOWS_SERVICE) {
+                        if host.plugins[index].descriptor.wants(service) {
                             host.deliver(index, &event);
                         }
                     }
@@ -113,6 +121,8 @@ pub struct Host {
     app: Application,
     plugins: Vec<Plugin>,
     windows: Option<SharedWindows>,
+    notifications: Option<SharedNotifications>,
+    tray: Option<SharedTray>,
     outbox: Rc<Outbox>,
     monitors: Vec<(String, gdk::Monitor)>,
     watches: BTreeMap<PathBuf, gio::FileMonitor>,
@@ -131,6 +141,8 @@ pub fn start(app: &Application) {
         app: app.clone(),
         plugins: Vec::new(),
         windows: None,
+        notifications: None,
+        tray: None,
         outbox: outbox.clone(),
         monitors: Vec::new(),
         watches: BTreeMap::new(),
@@ -270,10 +282,61 @@ fn plugin_settings(descriptor: &Descriptor) -> Option<(gio::Settings, Vec<String
     let own = gio::SettingsSchemaSource::from_directory(&descriptor.dir, system.as_ref(), false).ok();
     let schema = own.as_ref().or(system.as_ref())?.lookup(&descriptor.settings, true)?;
     let keys = schema.list_keys().iter().map(|key| key.to_string()).collect();
-    Some((gio::Settings::new_full(&schema, None::<&gio::SettingsBackend>, None), keys))
+    let path = schema.path().is_none().then(|| descriptor.settings_path());
+    Some((gio::Settings::new_full(&schema, None::<&gio::SettingsBackend>, path.as_deref()), keys))
 }
 
-fn sandboxed_argv(descriptor: &Descriptor, wayland_socket: Option<PathBuf>) -> Option<Vec<std::ffi::OsString>> {
+fn slot_layout(descriptor: &Descriptor) -> Option<catalog::Layout> {
+    let (settings, keys) = plugin_settings(descriptor)?;
+    if !keys.iter().any(|key| key == SLOTS_KEY) {
+        return None;
+    }
+    let mut layout: catalog::Layout = settings
+        .value(SLOTS_KEY)
+        .get::<std::collections::HashMap<String, Vec<String>>>()?
+        .into_iter()
+        .collect();
+    layout.sort();
+    Some(layout)
+}
+
+fn bus_proxies(descriptor: &Descriptor) -> Vec<bus_proxy::BusProxy> {
+    let mut proxies = Vec::new();
+    for system in [false, true] {
+        let names: Vec<String> = descriptor
+            .permissions
+            .iter()
+            .filter_map(|permission| match permission {
+                catalog::Permission::Bus { system: wanted, name } if *wanted == system => Some(name.clone()),
+                _ => None,
+            })
+            .collect();
+        if names.is_empty() {
+            continue;
+        }
+        let bus = if system { "system" } else { "session" };
+        if !sandbox::found("xdg-dbus-proxy") {
+            eprintln!("lushell: xdg-dbus-proxy is not installed, so the {} plugin gets no {bus} bus", descriptor.id);
+            continue;
+        }
+        let path = glib::user_runtime_dir().join("lunox-plugins").join(format!("{}.{bus}-bus", descriptor.id));
+        match bus_proxy::start(system, &path, &names) {
+            Ok(proxy) => proxies.push(proxy),
+            Err(error) => eprintln!("lushell: no {bus} bus for the {} plugin: {error}", descriptor.id),
+        }
+    }
+    proxies
+}
+
+fn bus_socket(buses: &[bus_proxy::BusProxy], system: bool) -> Option<PathBuf> {
+    buses.iter().find(|proxy| proxy.system == system).map(|proxy| proxy.path.clone())
+}
+
+fn sandboxed_argv(
+    descriptor: &Descriptor,
+    wayland_socket: Option<PathBuf>,
+    buses: &[bus_proxy::BusProxy],
+) -> Option<Vec<std::ffi::OsString>> {
     let argv = descriptor.exec.clone()?;
     if !sandbox::enabled() {
         eprintln!("lushell: LUNOX_PLUGIN_SANDBOX=0, so the {} plugin runs without a sandbox", descriptor.id);
@@ -296,9 +359,58 @@ fn sandboxed_argv(descriptor: &Descriptor, wayland_socket: Option<PathBuf>) -> O
     let switcher_socket = std::env::var_os("WAYLAND_DISPLAY")
         .filter(|display| !display.is_empty())
         .map(|display| runtime_dir.join(format!("{}.switcher.sock", display.to_string_lossy())));
-    let paths = sandbox::Paths { home: glib::home_dir(), runtime_dir, data_dir, wayland_socket, switcher_socket };
+    let paths = sandbox::Paths {
+        home: glib::home_dir(),
+        runtime_dir,
+        data_dir,
+        wayland_socket,
+        switcher_socket,
+        session_bus: bus_socket(buses, false),
+        system_bus: bus_socket(buses, true),
+    };
     let wrapped = sandbox::bwrap(descriptor, &argv, &paths);
     Some(if sandbox::found("systemd-run") { sandbox::with_limits(wrapped) } else { wrapped })
+}
+
+pub fn logind_call(action: &str) -> Result<(&'static str, glib::Variant), String> {
+    Ok(match action {
+        "lock" => ("LockSession", ("auto",).to_variant()),
+        "logout" => ("TerminateSession", ("auto",).to_variant()),
+        "suspend" => ("Suspend", (true,).to_variant()),
+        "restart" => ("Reboot", (true,).to_variant()),
+        "shutdown" => ("PowerOff", (true,).to_variant()),
+        other => return Err(format!("{other} is not lock, logout, suspend, restart or shutdown")),
+    })
+}
+
+fn session_action(action: &str) -> Result<(), String> {
+    let (method, arguments) = logind_call(action)?;
+    gio::bus_get(gio::BusType::System, None::<&gio::Cancellable>, move |connection| {
+        let connection = match connection {
+            Ok(connection) => connection,
+            Err(error) => {
+                eprintln!("lushell: no system bus for {method}: {error}");
+                return;
+            }
+        };
+        connection.call(
+            Some("org.freedesktop.login1"),
+            "/org/freedesktop/login1",
+            "org.freedesktop.login1.Manager",
+            method,
+            Some(&arguments),
+            None,
+            gio::DBusCallFlags::ALLOW_INTERACTIVE_AUTHORIZATION,
+            -1,
+            None::<&gio::Cancellable>,
+            move |result| {
+                if let Err(error) = result {
+                    eprintln!("lushell: logind refused {method}: {error}");
+                }
+            },
+        );
+    });
+    Ok(())
 }
 
 fn layer_shell_edge(edge: Edge) -> gtk4_layer_shell::Edge {
@@ -460,6 +572,20 @@ impl Host {
             let fingerprint = fingerprint(&descriptor);
             wanted.push((descriptor, xml, fingerprint));
         }
+        let layouts: BTreeMap<String, catalog::Layout> = wanted
+            .iter()
+            .filter_map(|(descriptor, _, _)| slot_layout(descriptor).map(|layout| (descriptor.id.clone(), layout)))
+            .collect();
+        let sources: Vec<(String, String, Vec<Option<SystemTime>>)> =
+            wanted.iter().map(|(descriptor, xml, fingerprint)| (descriptor.id.clone(), xml.clone(), fingerprint.clone())).collect();
+        let wanted: Vec<(Descriptor, String, Vec<Option<SystemTime>>)> =
+            catalog::place(wanted.into_iter().map(|(descriptor, _, _)| descriptor).collect(), &layouts)
+                .into_iter()
+                .filter_map(|descriptor| {
+                    let (_, xml, fingerprint) = sources.iter().find(|(id, _, _)| id == descriptor.base_id())?;
+                    Some((descriptor, xml.clone(), fingerprint.clone()))
+                })
+                .collect();
 
         let mut this = host.borrow_mut();
         for (descriptor, hash) in asks {
@@ -558,10 +684,21 @@ impl Host {
                         .ok()
                 })
             };
+            let buses = if sandbox::enabled() { bus_proxies(&descriptor) } else { Vec::new() };
             let settings = plugin_settings(&descriptor);
             if let Some((settings, _)) = &settings {
                 let outbox = this.outbox.clone();
+                let weak = Rc::downgrade(host);
                 settings.connect_changed(None, move |settings, key| {
+                    if key == SLOTS_KEY {
+                        let weak = weak.clone();
+                        glib::idle_add_local_once(move || {
+                            if let Some(host) = weak.upgrade() {
+                                Host::reload(&host);
+                                watch_plugin_dirs(&host);
+                            }
+                        });
+                    }
                     let value = settings.value(key).print(false).to_string();
                     outbox.push(Delivery::Plugin(index), Event::Setting { key: key.to_string(), value });
                 });
@@ -581,6 +718,7 @@ impl Host {
                 needs_rebuild: false,
                 gone: false,
                 wayland,
+                buses,
                 settings,
             });
             fresh.push(index);
@@ -590,12 +728,26 @@ impl Host {
             let outbox = this.outbox.clone();
             match windows::start(move |events| {
                 for event in events {
-                    outbox.push(Delivery::WindowWatchers, event);
+                    outbox.push(Delivery::Watchers(WINDOWS_SERVICE), event);
                 }
             }) {
                 Ok(windows) => this.windows = Some(windows),
                 Err(error) => eprintln!("lushell: the window list is not available: {error}"),
             }
+        }
+
+        if this.notifications.is_none() && fresh.iter().any(|index| this.plugins[*index].descriptor.wants(NOTIFICATIONS_SERVICE)) {
+            let outbox = this.outbox.clone();
+            this.notifications = Some(notifications::start(move |event| {
+                outbox.push(Delivery::Watchers(NOTIFICATIONS_SERVICE), event);
+            }));
+        }
+
+        if this.tray.is_none() && fresh.iter().any(|index| this.plugins[*index].descriptor.wants(TRAY_SERVICE)) {
+            let outbox = this.outbox.clone();
+            this.tray = Some(tray::start(move |event| {
+                outbox.push(Delivery::Watchers(TRAY_SERVICE), event);
+            }));
         }
 
         for index in &fresh {
@@ -614,7 +766,9 @@ impl Host {
                 );
                 continue;
             }
-            let Some(argv) = sandboxed_argv(&plugin.descriptor, plugin.wayland.as_ref().map(|socket| socket.path.clone())) else {
+            let Some(argv) =
+                sandboxed_argv(&plugin.descriptor, plugin.wayland.as_ref().map(|socket| socket.path.clone()), &plugin.buses)
+            else {
                 continue;
             };
             let process = make_process(host, index, &plugin.descriptor, argv);
@@ -665,6 +819,7 @@ impl Host {
         self.plugins[index].stdin = None;
         self.plugins[index].retired = true;
         self.plugins[index].wayland = None;
+        self.plugins[index].buses.clear();
         self.plugins[index].settings = None;
         self.take_down(index);
         if let (Some(provider), Some(display)) = (self.plugins[index].css.take(), gdk::Display::default()) {
@@ -909,6 +1064,20 @@ impl Host {
                 this.deliver(index, &event);
             }
         }
+        if this.plugins[index].descriptor.wants(NOTIFICATIONS_SERVICE)
+            && let Some(notifications) = this.notifications.clone()
+        {
+            for event in notifications.borrow().snapshot() {
+                this.deliver(index, &event);
+            }
+        }
+        if this.plugins[index].descriptor.wants(TRAY_SERVICE)
+            && let Some(tray) = this.tray.clone()
+        {
+            for event in tray.borrow().snapshot() {
+                this.deliver(index, &event);
+            }
+        }
         drop(this);
 
         let weak = Rc::downgrade(host);
@@ -1085,6 +1254,18 @@ impl Host {
                 let service = self.window_service(index)?;
                 service.borrow().restore(window);
             }
+            Command::WindowMaximize { window } => {
+                let service = self.window_service(index)?;
+                service.borrow().maximize(window, true);
+            }
+            Command::WindowUnmaximize { window } => {
+                let service = self.window_service(index)?;
+                service.borrow().maximize(window, false);
+            }
+            Command::WindowClose { window } => {
+                let service = self.window_service(index)?;
+                service.borrow().close(window);
+            }
             Command::Launch { app } => {
                 if !self.plugins[index].descriptor.wants(APPS_SERVICE) {
                     return Err("X-Lunox-Services=apps is needed to start apps".into());
@@ -1096,6 +1277,76 @@ impl Host {
                 info.launch(&[], Some(&crate::app_scope::launch_context()))
                     .map_err(|error| format!("could not start {app}: {error}"))?;
             }
+            Command::OpenSettings { module } => {
+                if !self.plugins[index].descriptor.wants(APPS_SERVICE) {
+                    return Err("X-Lunox-Services=apps is needed to open System Settings".into());
+                }
+                if module.is_empty() || !module.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-') {
+                    return Err(format!("{module:?} is not a System Settings page"));
+                }
+                let info = gio::AppInfo::create_from_commandline(
+                    format!("luconf {module}"),
+                    Some("luconf"),
+                    gio::AppInfoCreateFlags::NONE,
+                )
+                .map_err(|error| format!("cannot open System Settings: {error}"))?;
+                info.launch(&[], Some(&crate::app_scope::launch_context()))
+                    .map_err(|error| format!("cannot open System Settings: {error}"))?;
+            }
+            Command::LaunchAction { app, action } => {
+                if !self.plugins[index].descriptor.wants(APPS_SERVICE) {
+                    return Err("X-Lunox-Services=apps is needed to start apps".into());
+                }
+                let info = gio::DesktopAppInfo::new(&app).ok_or_else(|| format!("there is no app {app}"))?;
+                if !info.list_actions().iter().any(|known| known.as_str() == action) {
+                    return Err(format!("{app} has no action {action}"));
+                }
+                info.launch_action(&action, Some(&crate::app_scope::launch_context()));
+            }
+            Command::Session { action } => {
+                if !self.plugins[index].descriptor.wants(SESSION_SERVICE) {
+                    return Err("X-Lunox-Services=session is needed for power and session actions".into());
+                }
+                session_action(&action)?;
+            }
+            Command::SetSetting { key, value } => {
+                let (settings, keys) = self.plugins[index]
+                    .settings
+                    .as_ref()
+                    .ok_or("the plugin has no settings schema")?;
+                if !keys.contains(&key) {
+                    return Err(format!("its settings have no key {key}"));
+                }
+                let schema = settings.settings_schema().ok_or("its settings schema is gone")?;
+                let value_type = schema.key(&key).value_type();
+                let variant = glib::Variant::parse(Some(&*value_type), &value)
+                    .map_err(|error| format!("{value:?} is not a value for {key}: {error}"))?;
+                settings.set_value(&key, &variant).map_err(|error| format!("cannot change {key}: {error}"))?;
+            }
+            Command::NotificationClear => {
+                if !self.plugins[index].descriptor.wants(NOTIFICATIONS_SERVICE) {
+                    return Err("X-Lunox-Services=notifications is needed to clear notifications".into());
+                }
+                if let Some(shared) = &self.notifications {
+                    notifications::clear(shared);
+                }
+            }
+            Command::TrayActivate { id, target } => {
+                let (shared, widget) = self.tray_target(index, &target)?;
+                tray::activate(&shared, id, &widget);
+            }
+            Command::TrayMenu { id, target } => {
+                let (shared, widget) = self.tray_target(index, &target)?;
+                tray::open_menu(&shared, id, &widget);
+            }
+            Command::NotificationClose { id } => {
+                if !self.plugins[index].descriptor.wants(NOTIFICATIONS_SERVICE) {
+                    return Err("X-Lunox-Services=notifications is needed to close notifications".into());
+                }
+                if let Some(shared) = &self.notifications {
+                    notifications::close(shared, id, notifications::DISMISSED);
+                }
+            }
             Command::WindowButton { window, target } => {
                 let service = self.window_service(index)?;
                 for widget in self.resolve_widgets(index, &Target::parse(&target))? {
@@ -1104,6 +1355,19 @@ impl Host {
             }
         }
         Ok(())
+    }
+
+    fn tray_target(&self, index: usize, target: &str) -> Result<(SharedTray, Widget), String> {
+        if !self.plugins[index].descriptor.wants(TRAY_SERVICE) {
+            return Err("X-Lunox-Services=tray is needed for the system tray".into());
+        }
+        let shared = self.tray.clone().ok_or("the tray is not running")?;
+        let widget = self
+            .resolve_widgets(index, &Target::parse(target))?
+            .into_iter()
+            .next()
+            .ok_or_else(|| format!("there is no widget named {target}"))?;
+        Ok((shared, widget))
     }
 
     fn window_service(&self, index: usize) -> Result<SharedWindows, String> {

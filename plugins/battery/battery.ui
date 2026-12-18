@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface>
+  <object class="GtkMenuButton" id="root">
+    <property name="has-frame">false</property>
+    <property name="icon-name">battery-missing-symbolic</property>
+    <property name="popover">
+      <object class="GtkPopover" id="popover">
+        <property name="child">
+          <object class="GtkBox">
+            <property name="orientation">vertical</property>
+            <property name="spacing">6</property>
+            <property name="width-request">260</property>
+            <child>
+              <object class="GtkBox" id="profiles">
+                <property name="orientation">vertical</property>
+                <child>
+                  <object class="GtkButton" id="power-saver">
+                    <property name="visible">false</property>
+                    <property name="has-frame">false</property>
+                    <property name="child">
+                      <object class="GtkBox">
+                        <property name="spacing">12</property>
+                        <child>
+                          <object class="GtkLabel">
+                            <property name="label">Power Saver</property>
+                            <property name="xalign">0</property>
+                            <property name="hexpand">true</property>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkImage" id="power-saver-check">
+                            <property name="icon-name">object-select-symbolic</property>
+                            <property name="visible">false</property>
+                          </object>
+                        </child>
+                      </object>
+                    </property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkButton" id="balanced">
+                    <property name="visible">false</property>
+                    <property name="has-frame">false</property>
+                    <property name="child">
+                      <object class="GtkBox">
+                        <property name="spacing">12</property>
+                        <child>
+                          <object class="GtkLabel">
+                            <property name="label">Balanced</property>
+                            <property name="xalign">0</property>
+                            <property name="hexpand">true</property>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkImage" id="balanced-check">
+                            <property name="icon-name">object-select-symbolic</property>
+                            <property name="visible">false</property>
+                          </object>
+                        </child>
+                      </object>
+                    </property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkButton" id="performance">
+                    <property name="visible">false</property>
+                    <property name="has-frame">false</property>
+                    <property name="child">
+                      <object class="GtkBox">
+                        <property name="spacing">12</property>
+                        <child>
+                          <object class="GtkLabel">
+                            <property name="label">Performance</property>
+                            <property name="xalign">0</property>
+                            <property name="hexpand">true</property>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkImage" id="performance-check">
+                            <property name="icon-name">object-select-symbolic</property>
+                            <property name="visible">false</property>
+                          </object>
+                        </child>
+                      </object>
+                    </property>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="GtkSeparator" id="batteries-separator">
+                <property name="visible">false</property>
+              </object>
+            </child>
+            <child>
+              <object class="GtkBox" id="batteries">
+                <property name="orientation">vertical</property>
+                <property name="spacing">6</property>
+                <child>
+                  <object class="GtkButton" id="battery">
+                    <property name="visible">false</property>
+                    <property name="has-frame">false</property>
+                    <property name="child">
+                      <object class="GtkBox">
+                        <property name="spacing">12</property>
+                        <child>
+                          <object class="GtkImage" id="battery-icon"/>
+                        </child>
+                        <child>
+                          <object class="GtkLabel" id="battery-name">
+                            <property name="xalign">0</property>
+                            <property name="hexpand">true</property>
+                            <property name="ellipsize">end</property>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkLabel" id="battery-level"/>
+                        </child>
+                      </object>
+                    </property>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="GtkSeparator"/>
+            </child>
+            <child>
+              <object class="GtkButton" id="settings">
+                <property name="has-frame">false</property>
+                <property name="child">
+                  <object class="GtkLabel">
+                    <property name="label">Power Settings</property>
+                    <property name="xalign">0</property>
+                  </object>
+                </property>
+              </object>
+            </child>
+          </object>
+        </property>
+      </object>
+    </property>
+  </object>
+</interface>

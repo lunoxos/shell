@@ -27,6 +27,7 @@ struct Toplevel {
     title: String,
     app_id: String,
     minimized: bool,
+    maximized: bool,
     activated: bool,
     ready: bool,
 }
@@ -146,6 +147,7 @@ impl Windows {
                 app_id: toplevel.app_id.clone(),
                 title: toplevel.title.clone(),
                 minimized: toplevel.minimized,
+                maximized: toplevel.maximized,
                 activated: toplevel.activated,
             })
             .collect()
@@ -191,9 +193,27 @@ impl Windows {
         }
     }
 
+    pub fn maximize(&self, window: u32, maximized: bool) {
+        if let Some(handle) = self.handle(window) {
+            if maximized {
+                handle.set_maximized();
+            } else {
+                handle.unset_maximized();
+            }
+            self.flush();
+        }
+    }
+
+    pub fn close(&self, window: u32) {
+        if let Some(handle) = self.handle(window) {
+            handle.close();
+            self.flush();
+        }
+    }
+
     pub fn track_button(&mut self, window: u32, widget: &gtk4::Widget) {
         self.buttons.retain(|button| {
-            button.widget.upgrade().is_some_and(|known| &known != widget)
+            button.window != window && button.widget.upgrade().is_some()
         });
         self.buttons.push(Button { window, widget: widget.downgrade(), sent: None });
         widget.queue_draw();
@@ -300,6 +320,7 @@ impl Dispatch<ZwlrForeignToplevelManagerV1, ()> for ProtocolState {
                 title: String::new(),
                 app_id: String::new(),
                 minimized: false,
+                maximized: false,
                 activated: false,
                 ready: false,
             });
@@ -329,6 +350,7 @@ impl Dispatch<ZwlrForeignToplevelHandleV1, ()> for ProtocolState {
             zwlr_foreign_toplevel_handle_v1::Event::State { state: flags } => {
                 let toplevel = &mut state.toplevels[index];
                 toplevel.minimized = has_state(&flags, State::Minimized);
+                toplevel.maximized = has_state(&flags, State::Maximized);
                 toplevel.activated = has_state(&flags, State::Activated);
             }
             zwlr_foreign_toplevel_handle_v1::Event::Done => state.toplevels[index].ready = true,

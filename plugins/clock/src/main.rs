@@ -54,28 +54,32 @@ fn main() {
             if let Some(text) = now(&format.borrow().pattern())
                 && *shown.borrow() != text
             {
-                Shell.set("root", "label", &text);
+                Shell.set("time", "label", &text);
                 *shown.borrow_mut() = text;
             }
         }
     };
     let tick = Rc::new(tick);
-    Shell.set("root", "justify", "center");
+    Shell.listen("settings", "clicked");
     tick();
     let ticking = tick.clone();
     glib::timeout_add_seconds_local(1, move || {
         ticking();
         glib::ControlFlow::Continue
     });
-    lunox_plugin::run(move |event| {
-        if let Event::Setting { key, value } = event
-            && let Some(value) = lunox_plugin::variant(&value)
-        {
-            let changed = format.borrow_mut().apply(&key, &value);
-            if changed {
+    lunox_plugin::run(move |event| match event {
+        Event::Setting { key, value } => {
+            if let Some(value) = lunox_plugin::variant(&value)
+                && format.borrow_mut().apply(&key, &value)
+            {
                 tick();
             }
         }
+        Event::Signal { target, signal, .. } if target == "settings" && signal == "clicked" => {
+            Shell.set("popover", "visible", false);
+            Shell.open_settings("date-time");
+        }
+        _ => {}
     });
 }
 

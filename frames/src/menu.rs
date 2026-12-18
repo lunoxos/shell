@@ -1,7 +1,7 @@
 use std::{cell::Cell, rc::Rc};
 
-use gtk::{gdk, glib, prelude::*};
-use gtk_layer_shell::{Edge, Layer, LayerShell};
+use gtk::{gdk, gio, glib, prelude::*};
+use gtk_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MenuItem {
@@ -70,10 +70,11 @@ pub fn show_window_menu(model: &str, x: i32, y: i32, maximized: bool, above: boo
     anchor.init_layer_shell();
     anchor.set_layer(Layer::Overlay);
     anchor.set_namespace("lunox-window-menu");
-    anchor.set_anchor(Edge::Left, true);
-    anchor.set_anchor(Edge::Top, true);
-    anchor.set_layer_shell_margin(Edge::Left, x.max(0));
-    anchor.set_layer_shell_margin(Edge::Top, y.max(0));
+    for edge in [Edge::Left, Edge::Right, Edge::Top, Edge::Bottom] {
+        anchor.set_anchor(edge, true);
+    }
+    anchor.set_exclusive_zone(-1);
+    anchor.set_keyboard_mode(KeyboardMode::Exclusive);
     if let Some(monitor) = gdk::Display::default().and_then(|display| monitor_for(&display, model)) {
         anchor.set_monitor(&monitor);
     }
@@ -81,44 +82,58 @@ pub fn show_window_menu(model: &str, x: i32, y: i32, maximized: bool, above: boo
         anchor.set_visual(Some(&visual));
     }
     anchor.set_app_paintable(true);
-    anchor.set_default_size(1, 1);
     anchor.connect_draw(|_, context| {
         context.set_operator(gtk::cairo::Operator::Clear);
         let _ = context.paint();
-        glib::Propagation::Stop
+        glib::Propagation::Proceed
     });
-    anchor.show_all();
+    let area = gtk::DrawingArea::new();
+    anchor.add(&area);
 
     let finished = Rc::new(Cell::new(false));
     let done = Rc::new(done);
-    let menu = gtk::Menu::new();
+    let actions = gio::SimpleActionGroup::new();
+    let menu = gio::Menu::new();
+    let mut section = gio::Menu::new();
     for item in menu_items(maximized) {
         let Some(item) = item else {
-            menu.append(&gtk::SeparatorMenuItem::new());
+            menu.append_section(None, &section);
+            section = gio::Menu::new();
             continue;
         };
-        let entry = if item == MenuItem::AlwaysOnTop {
-            let check = gtk::CheckMenuItem::with_mnemonic(item.gtk_label());
-            check.set_active(above);
-            check.upcast::<gtk::MenuItem>()
+        let name = item.action();
+        if actions.lookup_action(name).is_none() {
+            let action = if item == MenuItem::AlwaysOnTop {
+                gio::SimpleAction::new_stateful(name, None, &above.to_variant())
+            } else {
+                gio::SimpleAction::new(name, None)
+            };
+            let finished = finished.clone();
+            let done = done.clone();
+            action.connect_activate(move |_, _| {
+                if !finished.replace(true) {
+                    done(name);
+                }
+            });
+            actions.add_action(&action);
+        }
+        let label = if item == MenuItem::AlwaysOnTop {
+            item.gtk_label().to_string()
         } else {
-            gtk::MenuItem::with_mnemonic(&glib::dgettext(Some("gtk30"), item.gtk_label()))
+            glib::dgettext(Some("gtk30"), item.gtk_label()).to_string()
         };
-        let finished = finished.clone();
-        let done = done.clone();
-        entry.connect_activate(move |_| {
-            if !finished.replace(true) {
-                done(item.action());
-            }
-        });
-        menu.append(&entry);
+        section.append(Some(label.as_str()), Some(format!("menu.{name}").as_str()));
     }
-    menu.show_all();
+    menu.append_section(None, &section);
+    anchor.insert_action_group("menu", Some(&actions));
+
+    let popover = gtk::Popover::new(Some(&area));
+    popover.bind_model(Some(&menu), None);
+    popover.set_pointing_to(&gdk::Rectangle::new(x.max(0), y.max(0), 1, 1));
+    popover.set_position(gtk::PositionType::Bottom);
     {
-        let finished = finished.clone();
-        let done = done.clone();
         let anchor = anchor.clone();
-        menu.connect_deactivate(move |_| {
+        popover.connect_closed(move |_| {
             let finished = finished.clone();
             let done = done.clone();
             let anchor = anchor.clone();
@@ -130,10 +145,8 @@ pub fn show_window_menu(model: &str, x: i32, y: i32, maximized: bool, above: boo
             });
         });
     }
-    let anchor_widget = anchor.clone().upcast::<gtk::Widget>();
-    glib::timeout_add_local_once(std::time::Duration::from_millis(30), move || {
-        menu.popup_at_widget(&anchor_widget, gdk::Gravity::NorthWest, gdk::Gravity::NorthWest, None);
-    });
+    anchor.show_all();
+    glib::timeout_add_local_once(std::time::Duration::from_millis(30), move || popover.popup());
 }
 
 #[cfg(test)]

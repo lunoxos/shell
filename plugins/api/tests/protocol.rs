@@ -22,8 +22,19 @@ fn every_command_reads_back_as_itself() {
         Command::WindowActivate { window: 7 },
         Command::WindowMinimize { window: 7 },
         Command::WindowRestore { window: 7 },
+        Command::WindowMaximize { window: 7 },
+        Command::WindowUnmaximize { window: 7 },
+        Command::WindowClose { window: 7 },
         Command::WindowButton { window: 7, target: "window#7".into() },
         Command::Launch { app: "org.gnome.Nautilus.desktop".into() },
+        Command::LaunchAction { app: "firefox.desktop".into(), action: "new-private-window".into() },
+        Command::OpenSettings { module: "date-time".into() },
+        Command::Session { action: "suspend".into() },
+        Command::SetSetting { key: "pinned".into(), value: "['firefox.desktop']".into() },
+        Command::NotificationClose { id: 5 },
+        Command::NotificationClear,
+        Command::TrayActivate { id: 2, target: "item#2".into() },
+        Command::TrayMenu { id: 2, target: "item#2".into() },
     ];
     for command in commands {
         assert_eq!(Command::parse(&command.encode()), Some(command));
@@ -42,10 +53,22 @@ fn every_event_reads_back_as_itself() {
             app_id: "org.gnome.TextEditor".into(),
             title: "notes.txt".into(),
             minimized: true,
+            maximized: true,
             activated: false,
         }),
         Event::WindowClosed { window: 4 },
         Event::Setting { key: "monitor-wallpapers".into(), value: "{'DP-1': '/a b.png'}".into() },
+        Event::Notification {
+            id: 5,
+            icon: "/tmp/a b.png".into(),
+            summary: "Download finished".into(),
+            body: "file.iso\nsaved".into(),
+            expired: true,
+        },
+        Event::NotificationExpired { id: 5 },
+        Event::NotificationClosed { id: 5 },
+        Event::TrayItem { id: 2, icon: "steam_tray_mono".into(), title: "Steam".into() },
+        Event::TrayItemRemoved { id: 2 },
     ];
     for event in events {
         assert_eq!(Event::parse(&event.encode()), Some(event));

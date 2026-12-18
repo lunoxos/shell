@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface>
+  <object class="GtkMenuButton" id="root">
+    <property name="has-frame">false</property>
+    <property name="icon-name">network-offline-symbolic</property>
+    <property name="popover">
+      <object class="GtkPopover" id="popover">
+        <property name="child">
+          <object class="GtkBox">
+            <property name="orientation">vertical</property>
+            <property name="spacing">6</property>
+            <property name="width-request">260</property>
+            <child>
+              <object class="GtkBox" id="devices">
+                <property name="orientation">vertical</property>
+                <property name="spacing">6</property>
+                <child>
+                  <object class="GtkButton" id="device">
+                    <property name="visible">false</property>
+                    <property name="has-frame">false</property>
+                    <property name="child">
+                      <object class="GtkBox">
+                        <property name="spacing">12</property>
+                        <child>
+                          <object class="GtkLabel" id="name">
+                            <property name="xalign">0</property>
+                            <property name="hexpand">true</property>
+                            <property name="ellipsize">end</property>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkSwitch" id="enabled">
+                            <property name="valign">center</property>
+                          </object>
+                        </child>
+                      </object>
+                    </property>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="GtkSeparator"/>
+            </child>
+            <child>
+              <object class="GtkButton" id="settings">
+                <property name="has-frame">false</property>
+                <property name="child">
+                  <object class="GtkLabel">
+                    <property name="label">Network Settings</property>
+                    <property name="xalign">0</property>
+                  </object>
+                </property>
+              </object>
+            </child>
+            <child>
+              <object class="GtkButton" id="connections">
+                <property name="has-frame">false</property>
+                <property name="child">
+                  <object class="GtkLabel">
+                    <property name="label">Network Connections</property>
+                    <property name="xalign">0</property>
+                  </object>
+                </property>
+              </object>
+            </child>
+          </object>
+        </property>
+      </object>
+    </property>
+  </object>
+</interface>

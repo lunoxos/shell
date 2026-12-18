@@ -5,6 +5,11 @@
       <summary>Panel edges</summary>
       <description>One panel per entry, on the screen edge it names: top, bottom, left or right. The first one holds the other plugins; the rest start empty. Repeated or unknown edges are ignored.</description>
     </key>
+    <key name="slots" type="a{sas}">
+      <default>{'left': ['app-menu', 'workspaces'], 'middle': ['taskbar'], 'right': ['tray', 'layout', 'network', 'audio', 'battery', 'notification-menu', 'clock']}</default>
+      <summary>Panel applets</summary>
+      <description>Which plugins go in each panel area, in order: left, middle, right, and left-2, middle-2, right-2 and so on for the other panels. An entry is a plugin id, or id:name for another instance with its own settings, such as separator:1. Plugins not listed are not shown.</description>
+    </key>
     <key name="size" type="i">
       <range min="16" max="128"/>
       <default>40</default>

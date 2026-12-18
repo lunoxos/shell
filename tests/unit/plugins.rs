@@ -1,4 +1,4 @@
-use super::{Listener, journal::Journal, matches_listener, reload_set, take_lines};
+use super::{Listener, journal::Journal, logind_call, matches_listener, reload_set, take_lines};
 use crate::plugin_protocol::Target;
 
 fn listener(target: &str) -> Listener {
@@ -85,4 +85,15 @@ fn nothing_is_reloaded_when_nothing_changed() {
     let plugins = [("clock".to_string(), Some("panel".to_string()), true), ("panel".to_string(), None, true)];
     let wanted = ["clock".to_string(), "panel".to_string()];
     assert!(reload_set(&plugins, &wanted).is_empty());
+}
+
+#[test]
+fn session_actions_map_to_logind_methods() {
+    let method = |action: &str| logind_call(action).map(|(method, arguments)| (method, arguments.to_string()));
+    assert_eq!(method("lock"), Ok(("LockSession", "('auto',)".to_string())));
+    assert_eq!(method("logout"), Ok(("TerminateSession", "('auto',)".to_string())));
+    assert_eq!(method("suspend"), Ok(("Suspend", "(true,)".to_string())));
+    assert_eq!(method("restart"), Ok(("Reboot", "(true,)".to_string())));
+    assert_eq!(method("shutdown"), Ok(("PowerOff", "(true,)".to_string())));
+    assert!(method("hibernate").is_err());
 }

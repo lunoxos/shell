@@ -1,7 +1,7 @@
 <schemalist>
   <schema id="org.lunox.plugins.workspaces" path="/org/lunox/plugins/workspaces/">
     <key name="hide-when-single" type="b">
-      <default>false</default>
+      <default>true</default>
       <summary>Hide when there is only one workspace</summary>
       <description>Hide the workspace buttons while there is a single workspace; they come back as soon as there are two.</description>
     </key>

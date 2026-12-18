@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Keyboard layout
+Comment=The keyboard layouts in use
+Icon=input-keyboard
+Exec=@LIBEXECDIR@/lunox-layout
+X-Lunox-Plugin=true
+X-Lunox-Ui=layout.ui
+X-Lunox-Slot=panel:right
+X-Lunox-Order=20
+X-Lunox-Services=apps;
+X-Lunox-Settings=org.lunox.compositor

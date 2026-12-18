@@ -70,6 +70,9 @@ pub fn describe_service(service: &str) -> String {
     match service {
         "windows" => "see, switch and minimize your open windows".to_string(),
         "apps" => "start apps".to_string(),
+        "session" => "lock the screen, log out, suspend, restart or shut down".to_string(),
+        "notifications" => "show and close the notifications apps send".to_string(),
+        "tray" => "show the icons and menus apps put in the system tray".to_string(),
         other => format!("use the shell's {other} service"),
     }
 }

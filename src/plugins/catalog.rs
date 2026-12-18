@@ -56,6 +56,8 @@ pub enum Permission {
     Network,
     Switcher,
     Read(PathBuf),
+    Bus { system: bool, name: String },
+    PipeWire,
 }
 
 impl Permission {
@@ -65,6 +67,9 @@ impl Permission {
             Permission::Network => "use the network".to_string(),
             Permission::Switcher => "drive the Alt+Tab window switcher".to_string(),
             Permission::Read(path) => format!("read {}", path.display()),
+            Permission::Bus { system: false, name } => format!("talk to {name} on the session bus"),
+            Permission::Bus { system: true, name } => format!("talk to {name} on the system bus"),
+            Permission::PipeWire => "control sound through PipeWire".to_string(),
         }
     }
 }
@@ -73,6 +78,10 @@ pub fn parse_permission(text: &str, home: &Path) -> Result<Permission, String> {
     let permission = match text.split_once(':') {
         None if text == "network" => Permission::Network,
         None if text == "switcher" => Permission::Switcher,
+        None if text == "pipewire" => Permission::PipeWire,
+        Some((bus @ ("dbus-session" | "dbus-system"), name)) if bus_name(name) => {
+            Permission::Bus { system: bus == "dbus-system", name: name.to_string() }
+        }
         Some(("wayland", grant)) if !grant.is_empty() && grant.chars().all(|c| c.is_ascii_lowercase() || c == '-') => {
             Permission::Wayland(grant.to_string())
         }
@@ -89,6 +98,14 @@ pub fn parse_permission(text: &str, home: &Path) -> Result<Permission, String> {
         _ => return Err(format!("unknown permission {text}")),
     };
     Ok(permission)
+}
+
+pub fn bus_name(name: &str) -> bool {
+    let name = name.strip_suffix(".*").unwrap_or(name);
+    name.contains('.')
+        && name.split('.').all(|part| {
+            !part.is_empty() && part.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+        })
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -112,10 +129,64 @@ pub struct Descriptor {
     pub services: Vec<String>,
     pub permissions: Vec<Permission>,
     pub settings: String,
+    pub instance: Option<String>,
     pub windows: Vec<WindowSpec>,
 }
 
+pub type Layout = Vec<(String, Vec<String>)>;
+
+pub fn split_entry(entry: &str) -> Option<(&str, Option<&str>)> {
+    let (id, instance) = match entry.split_once(':') {
+        Some((id, instance)) => (id, Some(instance)),
+        None => (entry, None),
+    };
+    let valid = |text: &str| !text.is_empty() && text.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'));
+    (valid(id) && instance.is_none_or(valid)).then_some((id, instance))
+}
+
+pub fn place(descriptors: Vec<Descriptor>, layouts: &std::collections::BTreeMap<String, Layout>) -> Vec<Descriptor> {
+    let mut placed: Vec<Descriptor> = Vec::new();
+    for descriptor in descriptors {
+        let Some((parent, layout)) = descriptor
+            .slot
+            .as_ref()
+            .and_then(|slot| layouts.get(&slot.plugin).map(|layout| (slot.plugin.clone(), layout)))
+        else {
+            placed.push(descriptor);
+            continue;
+        };
+        for (widget, entries) in layout {
+            for (position, entry) in entries.iter().enumerate() {
+                let Some((id, instance)) = split_entry(entry) else {
+                    continue;
+                };
+                if id != descriptor.id || placed.iter().any(|known| known.id == *entry) {
+                    continue;
+                }
+                let mut copy = descriptor.clone();
+                copy.id = entry.clone();
+                copy.instance = instance.map(str::to_string);
+                copy.slot = Some(Slot { plugin: parent.clone(), widget: widget.clone() });
+                copy.order = position as i32;
+                placed.push(copy);
+            }
+        }
+    }
+    placed
+}
+
 impl Descriptor {
+    pub fn base_id(&self) -> &str {
+        self.id.split_once(':').map_or(self.id.as_str(), |(id, _)| id)
+    }
+
+    pub fn settings_path(&self) -> String {
+        match &self.instance {
+            Some(instance) => format!("/org/lunox/plugins/{}/{instance}/", self.base_id()),
+            None => format!("/org/lunox/plugins/{}/", self.base_id()),
+        }
+    }
+
     pub fn per_monitor(&self) -> bool {
         self.windows.iter().any(|window| window.per_monitor)
     }
@@ -259,6 +330,7 @@ pub fn parse(id: &str, dir: &Path, text: &str) -> Result<Parsed, String> {
             .unwrap_or_default(),
         permissions,
         settings: string("X-Lunox-Settings").unwrap_or_else(|| format!("org.lunox.plugins.{id}")),
+        instance: None,
         windows,
     }))
 }

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Network
+Comment=Network devices and their connections
+Icon=network-wired
+Exec=@LIBEXECDIR@/lunox-network
+X-Lunox-Plugin=true
+X-Lunox-Ui=network.ui
+X-Lunox-Slot=panel:right
+X-Lunox-Order=30
+X-Lunox-Services=apps;
+X-Lunox-Permissions=dbus-system:org.freedesktop.NetworkManager;

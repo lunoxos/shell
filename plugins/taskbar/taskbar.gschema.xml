@@ -5,5 +5,27 @@
       <summary>Vertical layout</summary>
       <description>Lay the plugin out top to bottom, for panels on the left or right edge.</description>
     </key>
+    <key name="show-icons" type="b">
+      <default>true</default>
+      <summary>Show icons</summary>
+      <description>Show the app icon on each button. Without a label the icon is always shown.</description>
+    </key>
+    <key name="label-position" type="s">
+      <choices>
+        <choice value="none"/>
+        <choice value="left"/>
+        <choice value="right"/>
+        <choice value="top"/>
+        <choice value="bottom"/>
+      </choices>
+      <default>'none'</default>
+      <summary>Label position</summary>
+      <description>Where the window title sits next to the icon, or none for no title.</description>
+    </key>
+    <key name="pinned" type="as">
+      <default>[]</default>
+      <summary>Pinned apps</summary>
+      <description>Desktop file ids of apps that keep a button while they have no windows, in order.</description>
+    </key>
   </schema>
 </schemalist>

@@ -13,6 +13,8 @@ pub struct Paths {
     pub data_dir: PathBuf,
     pub wayland_socket: Option<PathBuf>,
     pub switcher_socket: Option<PathBuf>,
+    pub session_bus: Option<PathBuf>,
+    pub system_bus: Option<PathBuf>,
 }
 
 pub fn enabled() -> bool {
@@ -73,10 +75,22 @@ pub fn bwrap(descriptor: &Descriptor, argv: &[OsString], paths: &Paths) -> Vec<O
                 &mut args,
                 &["--ro-bind-try".as_ref(), "/run/systemd/resolve".as_ref(), "/run/systemd/resolve".as_ref()],
             ),
+            Permission::PipeWire => {
+                let socket = paths.runtime_dir.join("pipewire-0");
+                arg(&mut args, &["--bind-try".as_ref(), socket.as_os_str(), socket.as_os_str()]);
+            }
+            Permission::Bus { .. } => {}
         }
     }
-    for variable in ["WAYLAND_SOCKET", "DBUS_SESSION_BUS_ADDRESS", "DISPLAY", "XAUTHORITY", "SSH_AUTH_SOCK"] {
+    for variable in ["WAYLAND_SOCKET", "DBUS_SESSION_BUS_ADDRESS", "DBUS_SYSTEM_BUS_ADDRESS", "DISPLAY", "XAUTHORITY", "SSH_AUTH_SOCK"] {
         arg(&mut args, &["--unsetenv".as_ref(), variable.as_ref()]);
+    }
+    for (socket, variable) in [(&paths.session_bus, "DBUS_SESSION_BUS_ADDRESS"), (&paths.system_bus, "DBUS_SYSTEM_BUS_ADDRESS")] {
+        if let Some(socket) = socket {
+            let address = OsString::from(format!("unix:path={}", socket.display()));
+            arg(&mut args, &["--bind".as_ref(), socket.as_os_str(), socket.as_os_str()]);
+            arg(&mut args, &["--setenv".as_ref(), variable.as_ref(), address.as_os_str()]);
+        }
     }
     arg(&mut args, &["--setenv".as_ref(), "HOME".as_ref(), paths.home.as_os_str()]);
     arg(&mut args, &["--chdir".as_ref(), descriptor.dir.as_os_str()]);

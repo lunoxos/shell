@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Battery
+Comment=Power profiles and batteries
+Icon=battery
+Exec=@LIBEXECDIR@/lunox-battery
+X-Lunox-Plugin=true
+X-Lunox-Ui=battery.ui
+X-Lunox-Slot=panel:right
+X-Lunox-Order=50
+X-Lunox-Services=apps;
+X-Lunox-Permissions=dbus-system:org.freedesktop.UPower;dbus-system:org.freedesktop.UPower.PowerProfiles;dbus-system:net.hadess.PowerProfiles;

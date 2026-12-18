@@ -1,9 +1,11 @@
 pub mod app_scope;
 pub mod isolator;
+pub mod notifications;
 #[path = "../plugins/api/src/protocol.rs"]
 pub mod plugin_protocol;
 pub mod plugins;
 pub mod polkit;
+pub mod tray;
 pub mod source_picker;
 pub mod wayland;
 pub mod windows;

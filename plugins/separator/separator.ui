@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface>
+  <object class="GtkBox" id="root">
+    <property name="orientation">horizontal</property>
+    <property name="hexpand">false</property>
+    <property name="vexpand">false</property>
+    <child>
+      <object class="GtkSeparator" id="line">
+        <property name="orientation">vertical</property>
+        <property name="hexpand">true</property>
+        <property name="halign">center</property>
+      </object>
+    </child>
+  </object>
+</interface>

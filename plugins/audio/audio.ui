@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface>
+  <object class="GtkMenuButton" id="root">
+    <property name="has-frame">false</property>
+    <property name="icon-name">audio-volume-high-symbolic</property>
+    <property name="popover">
+      <object class="GtkPopover" id="popover">
+        <property name="child">
+          <object class="GtkBox">
+            <property name="orientation">vertical</property>
+            <property name="spacing">12</property>
+            <property name="width-request">320</property>
+            <child>
+              <object class="GtkBox" id="player">
+                <property name="visible">false</property>
+                <property name="spacing">12</property>
+                <child>
+                  <object class="GtkImage" id="art">
+                    <property name="pixel-size">64</property>
+                    <property name="valign">start</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkBox">
+                    <property name="orientation">vertical</property>
+                    <property name="spacing">6</property>
+                    <property name="hexpand">true</property>
+                    <child>
+                      <object class="GtkLabel" id="title">
+                        <property name="xalign">0</property>
+                        <property name="ellipsize">end</property>
+                        <attributes>
+                          <attribute name="weight" value="bold"/>
+                        </attributes>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkLabel" id="artist">
+                        <property name="xalign">0</property>
+                        <property name="ellipsize">end</property>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkProgressBar" id="progress"/>
+                    </child>
+                    <child>
+                      <object class="GtkBox">
+                        <property name="spacing">6</property>
+                        <property name="halign">center</property>
+                        <child>
+                          <object class="GtkButton" id="previous">
+                            <property name="icon-name">media-skip-backward-symbolic</property>
+                            <property name="has-frame">false</property>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkButton" id="play">
+                            <property name="icon-name">media-playback-start-symbolic</property>
+                            <property name="has-frame">false</property>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkButton" id="next">
+                            <property name="icon-name">media-skip-forward-symbolic</property>
+                            <property name="has-frame">false</property>
+                          </object>
+                        </child>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="GtkSeparator" id="player-separator">
+                <property name="visible">false</property>
+              </object>
+            </child>
+            <child>
+              <object class="GtkBox">
+                <property name="spacing">6</property>
+                <child>
+                  <object class="GtkButton" id="mute">
+                    <property name="icon-name">audio-volume-high-symbolic</property>
+                    <property name="has-frame">false</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkScale" id="volume">
+                    <property name="hexpand">true</property>
+                    <property name="draw-value">false</property>
+                    <property name="adjustment">
+                      <object class="GtkAdjustment" id="level">
+                        <property name="upper">100</property>
+                        <property name="step-increment">1</property>
+                        <property name="page-increment">5</property>
+                      </object>
+                    </property>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="GtkSeparator"/>
+            </child>
+            <child>
+              <object class="GtkButton" id="settings">
+                <property name="has-frame">false</property>
+                <property name="child">
+                  <object class="GtkLabel">
+                    <property name="label">Audio Settings</property>
+                    <property name="xalign">0</property>
+                  </object>
+                </property>
+              </object>
+            </child>
+          </object>
+        </property>
+      </object>
+    </property>
+  </object>
+</interface>
